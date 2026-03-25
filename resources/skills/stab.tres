@@ -1,0 +1,17 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/SkillData.gd" id="1"]
+
+[resource]
+script = ExtResource("1")
+skill_name = "Stab"
+description = "A deep stab that causes bleeding."
+damage_multiplier = 0.75
+stamina_cost = 2
+cooldown_max = 5
+hit_count = 1
+target_type = 0
+effect_type = 1
+effect_value = 0.25
+effect_duration = 3
+unlock_level = 2
