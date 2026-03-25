@@ -69,34 +69,66 @@ func _build_enemy_panels() -> void:
 
 func _create_enemy_panel(enemy) -> Dictionary:
 	var panel = PanelContainer.new()
-	panel.custom_minimum_size = Vector2(180, 140)
+	panel.size_flags_vertical = Control.SIZE_SHRINK_BEGIN  # ← stops vertical stretch
 
 	var vbox = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 4)  # ← tight rows
 	panel.add_child(vbox)
+
+	# add a small margin inside
+	var margin = MarginContainer.new()
+	margin.add_theme_constant_override("margin_left", 8)
+	margin.add_theme_constant_override("margin_right", 8)
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_bottom", 6)
+	vbox.add_child(margin)
+
+	var inner = VBoxContainer.new()
+	inner.add_theme_constant_override("separation", 4)
+	margin.add_child(inner)
 
 	var name_lbl = Label.new()
 	name_lbl.text = enemy.entity_name
 	name_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(name_lbl)
+	inner.add_child(name_lbl)
 
-	var bar = ProgressBar.new()
-	bar.custom_minimum_size = Vector2(160, 20)
-	bar.max_value = enemy.stats.get_max_hp()
-	bar.value     = enemy.get("current_hp")
-	bar.show_percentage = false
-	vbox.add_child(bar)
-
+	var hp_row = HBoxContainer.new()
+	inner.add_child(hp_row)
+	var hp_bar = ProgressBar.new()
+	hp_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hp_bar.custom_minimum_size = Vector2(0, 20)
+	hp_bar.max_value = enemy.stats.get_max_hp()
+	hp_bar.value = enemy.get("current_hp")
+	hp_bar.show_percentage = false
+	hp_row.add_child(hp_bar)
 	var hp_lbl = Label.new()
-	hp_lbl.text = "%d / %d HP" % [enemy.get("current_hp"), enemy.stats.get_max_hp()]
-	hp_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(hp_lbl)
+	hp_lbl.text = "%d/%d" % [enemy.get("current_hp"), enemy.stats.get_max_hp()]
+	hp_lbl.custom_minimum_size = Vector2(55, 0)
+	hp_row.add_child(hp_lbl)
+
+	var st_row = HBoxContainer.new()
+	inner.add_child(st_row)
+	var st_bar = ProgressBar.new()
+	st_bar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	st_bar.custom_minimum_size = Vector2(0, 20)
+	st_bar.max_value = enemy.stats.max_stamina
+	st_bar.value = enemy.get("current_stamina")
+	st_bar.show_percentage = false
+	st_row.add_child(st_bar)
+	var st_lbl = Label.new()
+	st_lbl.text = "%d/%d" % [enemy.get("current_stamina"), enemy.stats.max_stamina]
+	st_lbl.custom_minimum_size = Vector2(30, 0)
+	st_row.add_child(st_lbl)
 
 	var status_lbl = Label.new()
 	status_lbl.text = ""
 	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	vbox.add_child(status_lbl)
+	inner.add_child(status_lbl)
 
-	return {"panel": panel, "hp_bar": bar, "hp_label": hp_lbl, "status_label": status_lbl}
+	return {"panel": panel, "hp_bar": hp_bar, "hp_label": hp_lbl,
+			"st_bar": st_bar, "st_label": st_lbl, "status_label": status_lbl}
+
+
 
 # --- REFRESH ---
 
@@ -106,6 +138,7 @@ func _refresh_all() -> void:
 
 func _update_player_bar() -> void:
 	player_name_label.text = "Knight  Lvl %d" % player_ref.get("level")
+	gold_label.text = "💰 %d" % player_ref.get("gold")
 	hp_bar.max_value  = player_ref.stats.get_max_hp()
 	hp_bar.value      = player_ref.get("current_hp")
 	hp_label.text     = "%d/%d" % [player_ref.get("current_hp"), player_ref.stats.get_max_hp()]
@@ -118,7 +151,12 @@ func _update_all_enemy_panels() -> void:
 		var d = enemy_panel_data[enemy]
 		d.hp_bar.max_value = enemy.stats.get_max_hp()
 		d.hp_bar.value     = enemy.get("current_hp")
-		d.hp_label.text    = "%d / %d HP" % [enemy.get("current_hp"), enemy.stats.get_max_hp()]
+		d.hp_label.text    = "%d/%d" % [enemy.get("current_hp"), enemy.stats.get_max_hp()]
+
+		d.st_bar.max_value = enemy.stats.max_stamina
+		d.st_bar.value     = enemy.get("current_stamina")
+		d.st_label.text    = "%d/%d" % [enemy.get("current_stamina"), enemy.stats.max_stamina]
+
 		d.panel.modulate.a = 0.35 if not enemy.is_alive() else 1.0
 		var effects = enemy.get("status_effects")
 		if effects and not effects.is_empty():
@@ -127,6 +165,7 @@ func _update_all_enemy_panels() -> void:
 			d.status_label.text = " | ".join(names)
 		else:
 			d.status_label.text = ""
+
 
 # --- ACTION BUTTONS ---
 

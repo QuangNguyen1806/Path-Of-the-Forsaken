@@ -34,17 +34,19 @@ anchor_bottom = 0.0
 offset_left = 12.0
 offset_top = 12.0
 offset_right = 300.0
-offset_bottom = 210.0
+offset_bottom = 12.0
+size_flags_vertical = 0
 
 [node name="Margin" type="MarginContainer" parent="UI/Root/PlayerPanel"]
 layout_mode = 2
-theme_override_constants/margin_left = 12
-theme_override_constants/margin_right = 12
-theme_override_constants/margin_top = 8
-theme_override_constants/margin_bottom = 8
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_top = 6
+theme_override_constants/margin_bottom = 6
 
 [node name="VBox" type="VBoxContainer" parent="UI/Root/PlayerPanel/Margin"]
 layout_mode = 2
+theme_override_constants/separation = 4
 
 [node name="PlayerNameLabel" type="Label" parent="UI/Root/PlayerPanel/Margin/VBox"]
 layout_mode = 2
@@ -60,14 +62,14 @@ layout_mode = 2
 [node name="HPBar" type="ProgressBar" parent="UI/Root/PlayerPanel/Margin/VBox/HPRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-custom_minimum_size = Vector2(0, 26)
+custom_minimum_size = Vector2(0, 22)
 max_value = 30.0
 value = 30.0
 show_percentage = false
 
 [node name="HPLabel" type="Label" parent="UI/Root/PlayerPanel/Margin/VBox/HPRow"]
 layout_mode = 2
-custom_minimum_size = Vector2(60, 0)
+custom_minimum_size = Vector2(55, 0)
 text = "30/30"
 
 [node name="StaminaRow" type="HBoxContainer" parent="UI/Root/PlayerPanel/Margin/VBox"]
@@ -76,7 +78,7 @@ layout_mode = 2
 [node name="StaminaBar" type="ProgressBar" parent="UI/Root/PlayerPanel/Margin/VBox/StaminaRow"]
 layout_mode = 2
 size_flags_horizontal = 3
-custom_minimum_size = Vector2(0, 26)
+custom_minimum_size = Vector2(0, 22)
 max_value = 6.0
 value = 0.0
 show_percentage = false

@@ -3,6 +3,7 @@ extends BattleEntity
 
 var skills: Array[SkillData] = []
 var level: int = 1
+var gold: int = 0
 
 func setup() -> void:
 	super()
