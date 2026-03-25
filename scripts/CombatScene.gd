@@ -9,7 +9,7 @@ func _ready() -> void:
 
 	# --- Player ---
 	var player_stats = CharacterStats.new()
-	player_stats.max_hp = 60
+	player_stats.max_hp = 65
 	player_stats.base_damage = 7
 	player_stats.max_stamina = 6
 	player_stats.block_chance = 0.05
