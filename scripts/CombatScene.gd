@@ -35,7 +35,7 @@ func _ready() -> void:
 	else:
 		push_warning("CombatScene: no BG1/BG2/BG3 TextureRect nodes found as direct children.")
 
-	# ── Player stats (base values — con/str_stat restored from EncounterManager below) ──
+	# ── Player stats (base values — con/str_stat restored from GameRun below) ──
 	var player_stats = CharacterStats.new()
 	player_stats.max_hp                 = 65
 	player_stats.base_damage            = 7
@@ -44,8 +44,8 @@ func _ready() -> void:
 	player_stats.block_damage_reduction = 0.50
 	player_node.stats = player_stats
 
-	if Engine.has_singleton("EncounterManager"):
-		var em = Engine.get_singleton("EncounterManager")
+	if Engine.has_singleton("GameRun"):
+		var em = Engine.get_singleton("GameRun")
 		player_node.level = em.player_level
 		player_node.call("setup")
 		# restore_player_state applies con/str_stat THEN sets current_hp
@@ -65,12 +65,12 @@ func _ready() -> void:
 
 	# ── Spawn enemies ──────────────────────────────────────────────────────────
 	var encounter_index = 0
-	if Engine.has_singleton("EncounterManager"):
-		encounter_index = Engine.get_singleton("EncounterManager").current_encounter
+	if Engine.has_singleton("GameRun"):
+		encounter_index = Engine.get_singleton("GameRun").current_encounter
 
 	var EnemyScript       = load("res://scripts/entities/Enemy.gd")
 	var EnemySpriteScript = load("res://scripts/ui/EnemySprite.gd")
-	var templates = EnemyPool.pick_team_for_encounter(encounter_index)
+	var templates = Enemies.pick_team_for_encounter(encounter_index)
 
 	for i in templates.size():
 		var template = templates[i]
@@ -116,8 +116,8 @@ func _ready() -> void:
 
 func _on_combat_ended(player_won: bool) -> void:
 	if player_won:
-		if Engine.has_singleton("EncounterManager"):
-			var em = Engine.get_singleton("EncounterManager")
+		if Engine.has_singleton("GameRun"):
+			var em = Engine.get_singleton("GameRun")
 			# Collect gold and XP from all defeated enemies
 			for enemy in enemies_node.get_children():
 				player_node.gold += enemy.gold_reward
@@ -180,7 +180,7 @@ func _show_game_over() -> void:
 	btn.pressed.connect(_on_restart_pressed)
 
 func _on_restart_pressed() -> void:
-	if Engine.has_singleton("EncounterManager"):
-		Engine.get_singleton("EncounterManager").start_run()
+	if Engine.has_singleton("GameRun"):
+		Engine.get_singleton("GameRun").start_run()
 	else:
 		get_tree().reload_current_scene()
