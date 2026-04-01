@@ -272,7 +272,8 @@ func _draw_colossus(bob: float) -> void:
 	draw_ellipse(Vector2(ox+38,oy+28), Vector2(8,6), Color(0,0,0,0.9))
 	draw_ellipse(Vector2(ox+18,oy+28), Vector2(5,4), marrow)
 	draw_ellipse(Vector2(ox+38,oy+28), Vector2(5,4), marrow)
-	func _draw_boss(bob: float) -> void:
+
+func _draw_boss(bob: float) -> void:
 	var crimson    = Color(0.70, 0.05, 0.05)
 	var black_a    = Color(0.08, 0.06, 0.10)
 	var glow_r     = Color(0.90, 0.20, 0.10, 0.8 + sin(idle_time*2)*0.2)
