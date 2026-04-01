@@ -4,22 +4,23 @@ extends Node2D
 @onready var player_node    = $Entities/PlayerNode
 @onready var enemies_node   = $Entities/EnemiesNode
 
-# ── Sprite layout constants ────────────────────────────────────────────────
-# BattleEntity extends Node (no position property).
-# Sprites live on independent Node2D anchors added directly to this scene.
-const FLOOR_Y       = 440   # y-pixel where character feet sit
-const PLAYER_X      = 220   # player anchor x
-const ENEMY_START_X = 820   # first enemy anchor x
-const ENEMY_SPACING = 120   # gap between extra enemies
+# ── Sprite layout ────────────────────────────────────────────────────────────
+# BattleEntity extends Node (no position). Sprites live on separate Node2D
+# anchors added directly to the scene tree.
+#
+# FLOOR_Y      — tweak to match where your background's ground line sits
+# PLAYER_X     — left side of screen, facing right
+# ENEMY_START_X — right side, enemies face left (scale.x is flipped)
+const FLOOR_Y       = 440
+const PLAYER_X      = 220
+const ENEMY_START_X = 820
+const ENEMY_SPACING = 120
 const SPRITE_SCALE  = 2.0
-
-# Holds sprite anchor nodes so we can free them on scene change
-var _sprite_anchors: Array[Node2D] = []
 
 func _ready() -> void:
 	var ui = get_node("UI")
 
-	# ── Player stats ───────────────────────────────────────────────────────
+	# ── Player stats ──────────────────────────────────────────────────────────
 	var player_stats = CharacterStats.new()
 	player_stats.max_hp                 = 65
 	player_stats.base_damage            = 7
@@ -37,41 +38,28 @@ func _ready() -> void:
 		player_node.level = 5
 		player_node.call("setup")
 
-	# ── Background ─────────────────────────────────────────────────────────
-	var encounter_index = 0
-	if Engine.has_singleton("EncounterManager"):
-		encounter_index = Engine.get_singleton("EncounterManager").current_encounter
-
-	var bg_script = load("res://scripts/ui/BackgroundGenerator.gd")
-	if bg_script:
-		var bg = bg_script.new()
-		bg.encounter_index = encounter_index
-		add_child(bg)
-		move_child(bg, 0)
-
-	# ── Player sprite anchor (Node2D at the right screen position) ─────────
+	# ── Player sprite anchor ──────────────────────────────────────────────────
 	var char_sprite_script = load("res://scripts/ui/CharacterSprite.gd")
 	if char_sprite_script:
 		var player_anchor = Node2D.new()
 		player_anchor.position = Vector2(PLAYER_X, FLOOR_Y)
 		player_anchor.scale    = Vector2(SPRITE_SCALE, SPRITE_SCALE)
 		add_child(player_anchor)
-		_sprite_anchors.append(player_anchor)
+		player_anchor.add_child(char_sprite_script.new())
 
-		var char_sprite = char_sprite_script.new()
-		player_anchor.add_child(char_sprite)
+	# ── Spawn enemies ─────────────────────────────────────────────────────────
+	var encounter_index = 0
+	if Engine.has_singleton("EncounterManager"):
+		encounter_index = Engine.get_singleton("EncounterManager").current_encounter
 
-	# ── Spawn enemies ──────────────────────────────────────────────────────
 	var EnemyScript       = load("res://scripts/entities/Enemy.gd")
 	var EnemySpriteScript = load("res://scripts/ui/EnemySprite.gd")
 	var templates = EnemyPool.pick_team_for_encounter(encounter_index)
 
 	for i in templates.size():
 		var template = templates[i]
-
-		# Entity node (logic only — extends Node, no position)
-		var enemy = EnemyScript.new()
-		var stats = CharacterStats.new()
+		var enemy    = EnemyScript.new()
+		var stats    = CharacterStats.new()
 		stats.max_hp                 = template["hp"]
 		stats.base_damage            = template["dmg"]
 		stats.max_stamina            = template["stamina"]
@@ -91,20 +79,17 @@ func _ready() -> void:
 		enemies_node.add_child(enemy)
 		enemy.call("setup")
 
-		# Sprite anchor — separate Node2D at the correct screen position
+		# Sprite anchor — flipped so enemy faces left toward player
 		if EnemySpriteScript:
-			var enemy_anchor = Node2D.new()
-			# Flip scale.x so enemy faces left toward the player
-			enemy_anchor.scale    = Vector2(-SPRITE_SCALE, SPRITE_SCALE)
-			enemy_anchor.position = Vector2(ENEMY_START_X + i * ENEMY_SPACING, FLOOR_Y)
-			add_child(enemy_anchor)
-			_sprite_anchors.append(enemy_anchor)
+			var anchor = Node2D.new()
+			anchor.scale    = Vector2(-SPRITE_SCALE, SPRITE_SCALE)
+			anchor.position = Vector2(ENEMY_START_X + i * ENEMY_SPACING, FLOOR_Y)
+			add_child(anchor)
+			var spr = EnemySpriteScript.new()
+			spr.sprite_type = template.get("sprite_type", "thug")
+			anchor.add_child(spr)
 
-			var sprite_node = EnemySpriteScript.new()
-			sprite_node.sprite_type = template.get("sprite_type", "thug")
-			enemy_anchor.add_child(sprite_node)
-
-	# ── Wire up combat ─────────────────────────────────────────────────────
+	# ── Wire up combat ────────────────────────────────────────────────────────
 	var enemy_list = []
 	for e in enemies_node.get_children():
 		enemy_list.append(e)
@@ -112,7 +97,6 @@ func _ready() -> void:
 	combat_manager.call("setup", player_node, enemy_list)
 	ui.call("init", player_node, combat_manager)
 	combat_manager.call("start_combat")
-
 	combat_manager.connect("combat_ended", _on_combat_ended)
 
 func _on_combat_ended(player_won: bool) -> void:
@@ -121,12 +105,9 @@ func _on_combat_ended(player_won: bool) -> void:
 			player_node.gold += enemy.gold_reward
 			if player_node.get("xp") != null:
 				player_node.xp += enemy.xp_reward
-
 		if Engine.has_singleton("EncounterManager"):
 			Engine.get_singleton("EncounterManager").save_player_state(player_node)
-
 		await get_tree().create_timer(1.5).timeout
-
 		if Engine.has_singleton("EncounterManager"):
 			Engine.get_singleton("EncounterManager").next_encounter_or_camp()
 		else:
@@ -138,7 +119,6 @@ func _show_game_over() -> void:
 	combat_manager.set_process(false)
 	combat_manager.set_process_input(false)
 
-	# Full-screen dark overlay (CanvasLayer so it renders above everything)
 	var canvas = CanvasLayer.new()
 	canvas.layer = 10
 	add_child(canvas)
@@ -173,12 +153,12 @@ func _show_game_over() -> void:
 	spacer.custom_minimum_size = Vector2(0, 30)
 	vbox.add_child(spacer)
 
-	var restart_btn = Button.new()
-	restart_btn.text = "Begin Again"
-	restart_btn.custom_minimum_size = Vector2(200, 50)
-	restart_btn.add_theme_font_size_override("font_size", 22)
-	vbox.add_child(restart_btn)
-	restart_btn.pressed.connect(_on_restart_pressed)
+	var btn = Button.new()
+	btn.text = "Begin Again"
+	btn.custom_minimum_size = Vector2(200, 50)
+	btn.add_theme_font_size_override("font_size", 22)
+	vbox.add_child(btn)
+	btn.pressed.connect(_on_restart_pressed)
 
 func _on_restart_pressed() -> void:
 	if Engine.has_singleton("EncounterManager"):
