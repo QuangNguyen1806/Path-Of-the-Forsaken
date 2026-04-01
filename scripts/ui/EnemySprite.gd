@@ -1,7 +1,8 @@
 # EnemySprite — draws different enemy types using Godot's 2D draw API.
 # Attach as a child Node2D of an Enemy node.
-# Set sprite_type before _ready: "thug", "archer", "goblin", "orc",
-#   "mage", "troll", "death_knight", "assassin", "colossus", "boss"
+# Set sprite_type before _ready:
+#   thug | archer | goblin | orc | mage | troll | death_knight
+#   assassin | colossus | boss | spider | skeleton | wolf | rock_golem | witch
 extends Node2D
 
 var sprite_type: String = "thug"
@@ -24,10 +25,15 @@ func _draw() -> void:
 		"assassin":    _draw_assassin(bob)
 		"colossus":    _draw_colossus(bob)
 		"boss":        _draw_boss(bob)
+		"spider":      _draw_spider(bob)
+		"skeleton":    _draw_skeleton(bob)
+		"wolf":        _draw_wolf(bob)
+		"rock_golem":  _draw_rock_golem(bob)
+		"witch":       _draw_witch(bob)
 		_:             _draw_thug(bob)
 
-# -------- helpers --------
-# Named fill_ellipse / fill_diamond to avoid collision with CanvasItem built-ins.
+# ── helpers ───────────────────────────────────────────────────────────────────
+# Named fill_* to avoid collision with CanvasItem built-ins.
 
 func fill_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
 	var pts = PackedVector2Array()
@@ -43,7 +49,7 @@ func fill_diamond(center: Vector2, w: float, h: float, color: Color) -> void:
 	])
 	draw_colored_polygon(pts, color)
 
-# -------- enemy types --------
+# ── original enemy types ──────────────────────────────────────────────────────
 
 func _draw_thug(bob: float) -> void:
 	var brown      = Color(0.40, 0.25, 0.12)
@@ -51,7 +57,7 @@ func _draw_thug(bob: float) -> void:
 	var skin       = Color(0.88, 0.70, 0.52)
 	var shadow_c   = Color(0,0,0,0.15)
 	var ox = -14.0; var oy = -50.0 + bob
-	fill_ellipse(Vector2(ox+14,24), Vector2(18,6), shadow_c)
+	fill_ellipse(Vector2(ox+14,4), Vector2(18,6), shadow_c)
 	draw_rect(Rect2(ox+4,  oy+68, 10,20), dark_brown)
 	draw_rect(Rect2(ox+14, oy+68, 10,20), dark_brown)
 	draw_rect(Rect2(ox+2,  oy+36, 24,34), brown)
@@ -68,7 +74,7 @@ func _draw_archer(bob: float) -> void:
 	var skin       = Color(0.90, 0.74, 0.56)
 	var shadow_c   = Color(0,0,0,0.15)
 	var ox = -12.0; var oy = -52.0 + bob
-	fill_ellipse(Vector2(ox+12,24), Vector2(16,5), shadow_c)
+	fill_ellipse(Vector2(ox+12,4), Vector2(16,5), shadow_c)
 	draw_rect(Rect2(ox+3,  oy+68, 9,20), dark_green)
 	draw_rect(Rect2(ox+14, oy+68, 9,20), dark_green)
 	draw_rect(Rect2(ox+2,  oy+36, 22,34), green)
@@ -88,7 +94,7 @@ func _draw_goblin(bob: float) -> void:
 	var yellow_eye   = Color(0.95, 0.88, 0.10)
 	var shadow_c     = Color(0,0,0,0.14)
 	var ox = -10.0; var oy = -40.0 + bob
-	fill_ellipse(Vector2(ox+10,20), Vector2(14,5), shadow_c)
+	fill_ellipse(Vector2(ox+10,4), Vector2(14,5), shadow_c)
 	draw_rect(Rect2(ox+2,  oy+52, 8,16), dark_g)
 	draw_rect(Rect2(ox+12, oy+52, 8,16), dark_g)
 	draw_rect(Rect2(ox+1,  oy+28,20,26), goblin_green)
@@ -111,7 +117,7 @@ func _draw_orc(bob: float) -> void:
 	var red_eye    = Color(0.90, 0.20, 0.10)
 	var shadow_c   = Color(0,0,0,0.18)
 	var ox = -20.0; var oy = -64.0 + bob
-	fill_ellipse(Vector2(ox+20,28), Vector2(24,7), shadow_c)
+	fill_ellipse(Vector2(ox+20,4), Vector2(24,7), shadow_c)
 	draw_rect(Rect2(ox+5,  oy+84, 14,28), armor_gray)
 	draw_rect(Rect2(ox+22, oy+84, 14,28), armor_gray)
 	draw_rect(Rect2(ox+2,  oy+44, 36,42), armor_gray)
@@ -137,7 +143,7 @@ func _draw_mage(bob: float) -> void:
 	var magic     = Color(0.55, 0.20, 0.90, 0.85 + sin(idle_time*4)*0.15)
 	var shadow_c  = Color(0,0,0,0.14)
 	var ox = -12.0; var oy = -58.0 + bob
-	fill_ellipse(Vector2(ox+12,26), Vector2(16,5), shadow_c)
+	fill_ellipse(Vector2(ox+12,4), Vector2(16,5), shadow_c)
 	var robe_pts = PackedVector2Array([
 		Vector2(ox+12,oy+36), Vector2(ox+28,oy+36),
 		Vector2(ox+32,oy+88), Vector2(ox-4, oy+88)
@@ -161,7 +167,7 @@ func _draw_troll(bob: float) -> void:
 	var red_e      = Color(0.85, 0.15, 0.10)
 	var shadow_c   = Color(0,0,0,0.20)
 	var ox = -24.0; var oy = -70.0 + bob
-	fill_ellipse(Vector2(ox+24,30), Vector2(28,8), shadow_c)
+	fill_ellipse(Vector2(ox+24,4), Vector2(28,8), shadow_c)
 	draw_rect(Rect2(ox+6,  oy+92, 18,30), dark_t)
 	draw_rect(Rect2(ox+28, oy+92, 18,30), dark_t)
 	draw_rect(Rect2(ox+2,  oy+44, 44,50), troll_skin)
@@ -183,7 +189,7 @@ func _draw_death_knight(bob: float) -> void:
 	var red_trim   = Color(0.70, 0.10, 0.10)
 	var shadow_c   = Color(0,0,0,0.22)
 	var ox = -20.0; var oy = -62.0 + bob
-	fill_ellipse(Vector2(ox+20,26), Vector2(24,7), shadow_c)
+	fill_ellipse(Vector2(ox+20,4), Vector2(24,7), shadow_c)
 	draw_rect(Rect2(ox+6,  oy+80, 12,24), dark_steel)
 	draw_rect(Rect2(ox+22, oy+80, 12,24), dark_steel)
 	draw_rect(Rect2(ox+4,  oy+42, 32,40), dark_steel)
@@ -206,7 +212,7 @@ func _draw_assassin(bob: float) -> void:
 	var blade_c    = Color(0.65, 0.68, 0.72)
 	var shadow_c   = Color(0,0,0,0.18)
 	var ox = -14.0; var oy = -54.0 + bob
-	fill_ellipse(Vector2(ox+14,24), Vector2(17,6), shadow_c)
+	fill_ellipse(Vector2(ox+14,4), Vector2(17,6), shadow_c)
 	draw_rect(Rect2(ox+3,  oy+68, 10,22), black)
 	draw_rect(Rect2(ox+16, oy+68, 10,22), black)
 	draw_rect(Rect2(ox+2,  oy+36, 24,34), black)
@@ -227,7 +233,7 @@ func _draw_colossus(bob: float) -> void:
 	var marrow    = Color(0.92, 0.88, 0.78)
 	var shadow_c  = Color(0,0,0,0.22)
 	var ox = -28.0; var oy = -78.0 + bob
-	fill_ellipse(Vector2(ox+28,34), Vector2(34,9), shadow_c)
+	fill_ellipse(Vector2(ox+28,4), Vector2(34,9), shadow_c)
 	draw_rect(Rect2(ox+8,  oy+96, 20,32), bone_dark)
 	draw_rect(Rect2(ox+30, oy+96, 20,32), bone_dark)
 	draw_rect(Rect2(ox+4,  oy+46, 48,52), bone)
@@ -251,7 +257,7 @@ func _draw_boss(bob: float) -> void:
 	var gold_b     = Color(0.85, 0.68, 0.10)
 	var shadow_c   = Color(0,0,0,0.30)
 	var ox = -28.0; var oy = -80.0 + bob
-	fill_ellipse(Vector2(ox+28,36), Vector2(34,9), shadow_c)
+	fill_ellipse(Vector2(ox+28,4), Vector2(34,9), shadow_c)
 	var cape = PackedVector2Array([
 		Vector2(ox+4,oy+36), Vector2(ox+52,oy+36),
 		Vector2(ox+60,oy+110), Vector2(ox-4,oy+110)
@@ -280,3 +286,159 @@ func _draw_boss(bob: float) -> void:
 		var sx = ox + 10 + i * 8
 		var spike = PackedVector2Array([Vector2(sx,oy+8),Vector2(sx+3,oy-4),Vector2(sx+6,oy+8)])
 		draw_colored_polygon(spike, gold_b)
+
+# ── new enemy sprites ─────────────────────────────────────────────────────────
+
+func _draw_spider(bob: float) -> void:
+	# Low, wide, 8-legged silhouette
+	var body_c  = Color(0.18, 0.12, 0.22)
+	var leg_c   = Color(0.12, 0.08, 0.16)
+	var eye_c   = Color(0.90, 0.20, 0.10)
+	var shadow_c = Color(0,0,0,0.18)
+	var ox = -18.0; var oy = -22.0 + bob
+	fill_ellipse(Vector2(ox+18, 4), Vector2(22,5), shadow_c)
+	# 4 legs each side
+	for i in 4:
+		var lx = ox + 4 + i * 4
+		draw_line(Vector2(lx, oy+16), Vector2(lx - 14, oy+28), leg_c, 2)
+		draw_line(Vector2(ox+32-i*4, oy+16), Vector2(ox+46-i*4, oy+28), leg_c, 2)
+	# Abdomen
+	fill_ellipse(Vector2(ox+18, oy+20), Vector2(18,12), body_c)
+	# Head
+	fill_ellipse(Vector2(ox+18, oy+9), Vector2(10,8), body_c)
+	# Eyes (4 pairs)
+	for i in 4:
+		draw_circle(Vector2(ox+10+i*4, oy+8), 2, eye_c)
+
+func _draw_skeleton(bob: float) -> void:
+	var bone     = Color(0.88, 0.84, 0.72)
+	var dark_b   = Color(0.55, 0.50, 0.40)
+	var eye_glow = Color(0.50, 0.85, 0.30)
+	var shadow_c = Color(0,0,0,0.14)
+	var ox = -12.0; var oy = -52.0 + bob
+	fill_ellipse(Vector2(ox+12, 4), Vector2(16,5), shadow_c)
+	# Legs (thin)
+	draw_rect(Rect2(ox+4,  oy+66, 6,22), bone)
+	draw_rect(Rect2(ox+16, oy+66, 6,22), bone)
+	# Pelvis
+	draw_rect(Rect2(ox+2,  oy+58,20, 8), dark_b)
+	# Ribcage (narrow)
+	draw_rect(Rect2(ox+4,  oy+36,16,24), bone)
+	for i in 3:
+		draw_line(Vector2(ox+4,oy+40+i*6), Vector2(ox+20,oy+40+i*6), dark_b, 1)
+	draw_line(Vector2(ox+12,oy+36), Vector2(ox+12,oy+60), dark_b, 2)
+	# Arms (bone sticks)
+	draw_rect(Rect2(ox-4,  oy+38, 6,20), bone)
+	draw_rect(Rect2(ox+22, oy+38, 6,20), bone)
+	# Sword
+	draw_rect(Rect2(ox+30, oy+26, 3,44), dark_b)
+	draw_rect(Rect2(ox+26, oy+42, 11,3), bone)
+	# Skull
+	fill_ellipse(Vector2(ox+12, oy+24), Vector2(10,9), bone)
+	draw_circle(Vector2(ox+8,  oy+23), 3, eye_glow)
+	draw_circle(Vector2(ox+16, oy+23), 3, eye_glow)
+	# Jaw
+	draw_rect(Rect2(ox+6, oy+30, 12,4), bone)
+
+func _draw_wolf(bob: float) -> void:
+	# Quadruped silhouette viewed from side
+	var fur      = Color(0.45, 0.42, 0.38)
+	var fur_dark = Color(0.25, 0.22, 0.18)
+	var eye_c    = Color(0.95, 0.80, 0.10)
+	var shadow_c = Color(0,0,0,0.18)
+	var ox = -22.0; var oy = -28.0 + bob
+	fill_ellipse(Vector2(ox+22, 4), Vector2(26,6), shadow_c)
+	# 4 legs
+	draw_rect(Rect2(ox+6,  oy+28, 8,18), fur_dark)
+	draw_rect(Rect2(ox+14, oy+28, 8,18), fur_dark)
+	draw_rect(Rect2(ox+24, oy+28, 8,18), fur_dark)
+	draw_rect(Rect2(ox+32, oy+28, 8,18), fur_dark)
+	# Body
+	fill_ellipse(Vector2(ox+22, oy+22), Vector2(22,12), fur)
+	# Neck + head
+	draw_rect(Rect2(ox+2, oy+10, 12,14), fur)
+	fill_ellipse(Vector2(ox+5, oy+8), Vector2(11,8), fur)
+	# Snout
+	draw_rect(Rect2(ox-4, oy+10, 12,6), fur_dark)
+	# Eye
+	draw_circle(Vector2(ox+4, oy+6), 2, eye_c)
+	# Ears
+	var ear1 = PackedVector2Array([Vector2(ox+4,oy+2),Vector2(ox,oy-6),Vector2(ox+10,oy+2)])
+	var ear2 = PackedVector2Array([Vector2(ox+12,oy+2),Vector2(ox+10,oy-5),Vector2(ox+18,oy+2)])
+	draw_colored_polygon(ear1, fur_dark)
+	draw_colored_polygon(ear2, fur)
+	# Tail (arc)
+	var tail = PackedVector2Array([
+		Vector2(ox+42,oy+18), Vector2(ox+52,oy+10), Vector2(ox+54,oy+2), Vector2(ox+50,oy+4)
+	])
+	draw_polyline(tail, fur_dark, 4)
+
+func _draw_rock_golem(bob: float) -> void:
+	var rock      = Color(0.50, 0.47, 0.42)
+	var rock_dark = Color(0.28, 0.26, 0.22)
+	var rock_hi   = Color(0.68, 0.65, 0.60)
+	var lava_glow = Color(0.95, 0.45, 0.05, 0.9 + sin(idle_time*1.5)*0.1)
+	var shadow_c  = Color(0,0,0,0.25)
+	var ox = -26.0; var oy = -72.0 + bob
+	fill_ellipse(Vector2(ox+26, 4), Vector2(32,9), shadow_c)
+	# Stubby legs
+	draw_rect(Rect2(ox+8,  oy+88, 18,26), rock_dark)
+	draw_rect(Rect2(ox+28, oy+88, 18,26), rock_dark)
+	# Massive blocky body
+	draw_rect(Rect2(ox+2,  oy+42, 50,48), rock)
+	draw_rect(Rect2(ox+2,  oy+42, 50, 4), rock_hi)  # highlight edge
+	# Cracks
+	draw_line(Vector2(ox+16,oy+50), Vector2(ox+22,oy+70), rock_dark, 2)
+	draw_line(Vector2(ox+34,oy+55), Vector2(ox+28,oy+75), rock_dark, 2)
+	# Lava vein
+	draw_line(Vector2(ox+20,oy+52), Vector2(ox+30,oy+72), lava_glow, 2)
+	# Boulder arms
+	draw_rect(Rect2(ox-14, oy+44, 18,32), rock)
+	draw_rect(Rect2(ox+50, oy+44, 18,32), rock)
+	fill_ellipse(Vector2(ox-6,  oy+82), Vector2(16,13), rock_dark)
+	fill_ellipse(Vector2(ox+58, oy+82), Vector2(16,13), rock_dark)
+	# Head (rough boulder)
+	draw_rect(Rect2(ox+8,  oy+12, 36,32), rock)
+	draw_rect(Rect2(ox+10, oy+12, 32, 4), rock_hi)
+	# Lava eyes
+	draw_rect(Rect2(ox+12, oy+24, 8,6), lava_glow)
+	draw_rect(Rect2(ox+32, oy+24, 8,6), lava_glow)
+
+func _draw_witch(bob: float) -> void:
+	var robe      = Color(0.12, 0.18, 0.14)
+	var robe_hi   = Color(0.22, 0.38, 0.24)
+	var skin      = Color(0.74, 0.78, 0.58)
+	var magic     = Color(0.30, 0.90, 0.40, 0.80 + sin(idle_time*3.5)*0.2)
+	var shadow_c  = Color(0,0,0,0.14)
+	var ox = -13.0; var oy = -62.0 + bob
+	fill_ellipse(Vector2(ox+13, 4), Vector2(17,5), shadow_c)
+	# Robe
+	var robe_pts = PackedVector2Array([
+		Vector2(ox+13,oy+38), Vector2(ox+30,oy+38),
+		Vector2(ox+36,oy+92), Vector2(ox-6, oy+92)
+	])
+	draw_colored_polygon(robe_pts, robe)
+	draw_polyline(robe_pts, robe_hi, 1)
+	# Arms
+	draw_rect(Rect2(ox-4, oy+40, 8,22), robe)
+	draw_rect(Rect2(ox+22,oy+40, 8,22), robe)
+	# Staff
+	draw_rect(Rect2(ox+34,oy+22, 4,70), robe)
+	# Orb at top
+	draw_circle(Vector2(ox+36,oy+18), 10, magic)
+	draw_circle(Vector2(ox+36,oy+18),  5, Color(0.8,1.0,0.8,0.9))
+	# Head
+	fill_ellipse(Vector2(ox+13,oy+28), Vector2(11,9), skin)
+	# Witch hat
+	var brim = PackedVector2Array([
+		Vector2(ox+0,oy+21), Vector2(ox+26,oy+21),
+		Vector2(ox+24,oy+18), Vector2(ox+2,oy+18)
+	])
+	draw_colored_polygon(brim, robe)
+	var hat = PackedVector2Array([
+		Vector2(ox+4,oy+18), Vector2(ox+22,oy+18), Vector2(ox+13,oy-2)
+	])
+	draw_colored_polygon(hat, robe)
+	# Glowing eyes
+	draw_circle(Vector2(ox+9,  oy+27), 2, magic)
+	draw_circle(Vector2(ox+17, oy+27), 2, magic)
