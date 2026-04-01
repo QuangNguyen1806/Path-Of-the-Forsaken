@@ -5,21 +5,14 @@ extends Node2D
 @onready var enemies_node   = $Entities/EnemiesNode
 
 # ── Sprite layout ─────────────────────────────────────────────────────────────
-# BattleEntity extends Node (no position). Sprites live on separate Node2D
-# anchors added directly to the scene tree.
-#
-# FLOOR_Y       — tweak to match where your background ground line sits
-# PLAYER_X      — left side of screen, facing right
-# ENEMY_START_X — right side, enemies face left (scale.x is flipped)
 const FLOOR_Y       = 440
 const PLAYER_X      = 220
 const ENEMY_START_X = 820
 const ENEMY_SPACING = 120
 const SPRITE_SCALE  = 2.0
 
-# ── Background paths ──────────────────────────────────────────────────────────
-# Put your 3 combat background images in res://assets/backgrounds/ and name
-# them exactly as listed below (or change the paths to match your filenames).
+# ── Combat background paths ───────────────────────────────────────────────────
+# Place your 3 combat BG images here. Names must match exactly.
 const COMBAT_BACKGROUNDS: Array = [
 	"res://assets/backgrounds/bg_combat_1.png",
 	"res://assets/backgrounds/bg_combat_2.png",
@@ -29,20 +22,37 @@ const COMBAT_BACKGROUNDS: Array = [
 func _ready() -> void:
 	var ui = get_node("UI")
 
-	# ── Random background ─────────────────────────────────────────────────────
-	# Expects a TextureRect node named "Background" as first child of this scene.
-	# In the editor: Add Child → TextureRect, rename to Background,
-	# set Layout to Full Rect, Stretch Mode to Scale, leave Texture empty.
+	# ── Random combat background ───────────────────────────────────────────────
+	# Looks for a TextureRect named exactly "Background" (not "Intermission").
+	# Make sure your CombatScene tree has:
+	#   CombatScene
+	#   ├── Background   (TextureRect) ← combat BG, leave Texture empty in editor
+	#   ├── Intermission (TextureRect) ← NOT in CombatScene! Belongs in CampScene only
+	#   ├── CombatManager
+	#   └── ...
 	var bg_node = get_node_or_null("Background")
-	if bg_node and bg_node is TextureRect:
-		var paths: Array = COMBAT_BACKGROUNDS.filter(
-			func(p): return ResourceLoader.exists(p)
-		)
-		if paths.size() > 0:
-			var chosen = paths[randi() % paths.size()]
-			bg_node.texture = load(chosen)
+	if bg_node is TextureRect:
+		# Force full-screen fill
+		bg_node.anchor_left   = 0.0
+		bg_node.anchor_top    = 0.0
+		bg_node.anchor_right  = 1.0
+		bg_node.anchor_bottom = 1.0
+		bg_node.offset_left   = 0
+		bg_node.offset_top    = 0
+		bg_node.offset_right  = 0
+		bg_node.offset_bottom = 0
+		bg_node.stretch_mode  = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bg_node.expand_mode   = TextureRect.EXPAND_IGNORE_SIZE
 
-	# ── Player stats ──────────────────────────────────────────────────────────
+		var valid: Array = COMBAT_BACKGROUNDS.filter(func(p): return ResourceLoader.exists(p))
+		if valid.size() > 0:
+			bg_node.texture = load(valid[randi() % valid.size()])
+		else:
+			push_warning("CombatScene: no backgrounds found in res://assets/backgrounds/ — add bg_combat_1/2/3.png")
+	else:
+		push_warning("CombatScene: no TextureRect named 'Background' found as direct child. Add one in the editor.")
+
+	# ── Player stats ───────────────────────────────────────────────────────────
 	var player_stats = CharacterStats.new()
 	player_stats.max_hp                 = 65
 	player_stats.base_damage            = 7
@@ -60,7 +70,7 @@ func _ready() -> void:
 		player_node.level = 5
 		player_node.call("setup")
 
-	# ── Player sprite anchor ──────────────────────────────────────────────────
+	# ── Player sprite anchor ───────────────────────────────────────────────────
 	var char_sprite_script = load("res://scripts/ui/CharacterSprite.gd")
 	if char_sprite_script:
 		var player_anchor = Node2D.new()
@@ -69,7 +79,7 @@ func _ready() -> void:
 		add_child(player_anchor)
 		player_anchor.add_child(char_sprite_script.new())
 
-	# ── Spawn enemies ─────────────────────────────────────────────────────────
+	# ── Spawn enemies ──────────────────────────────────────────────────────────
 	var encounter_index = 0
 	if Engine.has_singleton("EncounterManager"):
 		encounter_index = Engine.get_singleton("EncounterManager").current_encounter
@@ -101,7 +111,6 @@ func _ready() -> void:
 		enemies_node.add_child(enemy)
 		enemy.call("setup")
 
-		# Sprite anchor — flipped so enemy faces left toward player
 		if EnemySpriteScript:
 			var anchor = Node2D.new()
 			anchor.scale    = Vector2(-SPRITE_SCALE, SPRITE_SCALE)
@@ -111,7 +120,7 @@ func _ready() -> void:
 			spr.sprite_type = template.get("sprite_type", "thug")
 			anchor.add_child(spr)
 
-	# ── Wire up combat ────────────────────────────────────────────────────────
+	# ── Wire up combat ─────────────────────────────────────────────────────────
 	var enemy_list = []
 	for e in enemies_node.get_children():
 		enemy_list.append(e)

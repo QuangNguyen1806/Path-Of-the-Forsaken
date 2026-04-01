@@ -1,17 +1,25 @@
-# EncounterManager — singleton-style autoload node that owns the full run.
-# Add to Project > AutoLoad as "EncounterManager".
+# EncounterManager — autoload singleton that owns the full run state.
+# Register in Project > Project Settings > AutoLoad:
+#   Path : res://scripts/manager/EncounterManager.gd
+#   Name : EncounterManager
 class_name EncounterManager
 extends Node
 
 const TOTAL_ENCOUNTERS: int = 7
 
-# Persistent run state
+# ── Persistent run state ───────────────────────────────────────────────────────
 var current_encounter: int = 0
-var player_hp_carry: int   = -1   # -1 means fresh start
-var player_gold: int       = 0
-var player_xp: int         = 0
-var player_level: int      = 1
+var player_hp_carry:   int = -1   # -1 = fresh start, use max HP
+var player_gold:       int = 0
+var player_xp:         int = 0
+var player_level:      int = 1
 var player_stats_overrides: Dictionary = {}
+
+# ── Scene paths ────────────────────────────────────────────────────────────────
+# Update these to match your actual .tscn file locations.
+const COMBAT_SCENE_PATH : String = "res://scenes/combat/CombatScene.tscn"
+const CAMP_SCENE_PATH   : String = "res://scenes/camp/CampScene.tscn"
+const VICTORY_SCENE_PATH: String = "res://scenes/combat/CombatScene.tscn"  # swap when ready
 
 func start_run() -> void:
 	current_encounter = 0
@@ -25,7 +33,6 @@ func start_run() -> void:
 func next_encounter_or_camp() -> void:
 	current_encounter += 1
 	if current_encounter >= TOTAL_ENCOUNTERS:
-		# All done — final boss handled inside combat as encounter 7
 		_go_to_victory()
 	else:
 		_go_to_camp()
@@ -33,19 +40,29 @@ func next_encounter_or_camp() -> void:
 func continue_after_camp() -> void:
 	_go_to_combat()
 
-# ---- scene transitions ----
+# ── Scene transitions ──────────────────────────────────────────────────────────
 
 func _go_to_combat() -> void:
-	get_tree().change_scene_to_file("res://scenes/combat/CombatScene.tscn")
+	if ResourceLoader.exists(COMBAT_SCENE_PATH):
+		get_tree().change_scene_to_file(COMBAT_SCENE_PATH)
+	else:
+		push_error("EncounterManager: CombatScene not found at " + COMBAT_SCENE_PATH)
 
 func _go_to_camp() -> void:
-	get_tree().change_scene_to_file("res://scenes/camp/CampScene.tscn")
+	if ResourceLoader.exists(CAMP_SCENE_PATH):
+		get_tree().change_scene_to_file(CAMP_SCENE_PATH)
+	else:
+		push_error("EncounterManager: CampScene not found at " + CAMP_SCENE_PATH + " — create scenes/camp/CampScene.tscn in the editor")
+		# Fallback: go straight to next combat so the game doesn't soft-lock
+		_go_to_combat()
 
 func _go_to_victory() -> void:
-	# Placeholder — change to a real victory scene when ready
-	get_tree().change_scene_to_file("res://scenes/combat/CombatScene.tscn")
+	if ResourceLoader.exists(VICTORY_SCENE_PATH):
+		get_tree().change_scene_to_file(VICTORY_SCENE_PATH)
+	else:
+		push_error("EncounterManager: Victory scene not found at " + VICTORY_SCENE_PATH)
 
-# ---- helpers called by CombatScene ----
+# ── State helpers called by CombatScene ───────────────────────────────────────
 
 func save_player_state(player) -> void:
 	player_hp_carry = player.current_hp
