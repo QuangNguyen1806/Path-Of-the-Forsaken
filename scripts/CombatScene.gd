@@ -31,8 +31,8 @@ func _ready() -> void:
 	enemy1.entity_name = "Bandit Thug"
 	enemy1.stats = e1_stats
 	var e1_skills: Array[SkillData] = []
-	e1_skills.append(load("res://resources/skills/strike.tres"))
-	e1_skills.append(load("res://resources/skills/stab.tres"))
+	e1_skills.append(load("res://resources/skills/strike.tres").duplicate())
+	e1_skills.append(load("res://resources/skills/stab.tres").duplicate())
 	enemy1.skills = e1_skills
 	enemies_node.add_child(enemy1)
 	enemy1.call("setup")
@@ -48,8 +48,8 @@ func _ready() -> void:
 	enemy2.entity_name = "Bandit Archer"
 	enemy2.stats = e2_stats
 	var e2_skills: Array[SkillData] = []
-	e2_skills.append(load("res://resources/skills/strike.tres"))
-	e2_skills.append(load("res://resources/skills/devastating_strike.tres"))
+	e2_skills.append(load("res://resources/skills/strike.tres").duplicate())
+	e2_skills.append(load("res://resources/skills/devastating_strike.tres").duplicate())
 	enemy2.skills = e2_skills
 	enemies_node.add_child(enemy2)
 	enemy2.call("setup")
