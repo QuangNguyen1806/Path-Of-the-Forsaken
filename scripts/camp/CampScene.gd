@@ -40,6 +40,11 @@ func _ready() -> void:
 			print("[CampScene] WARNING: Intermission background has NO texture assigned! Camp background will be invisible.")
 		else:
 			print("[CampScene] Intermission texture path = ", bg.texture.resource_path)
+		# Fix: force the TextureRect to fill the viewport
+		var vp_size = get_viewport().get_visible_rect().size
+		bg.size = vp_size
+		bg.position = Vector2.ZERO
+		bg.stretch_mode = TextureRect.STRETCH_SCALE
 	else:
 		print("[CampScene] ERROR: 'Intermission' background node NOT FOUND in scene tree!")
 

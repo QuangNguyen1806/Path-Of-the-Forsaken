@@ -35,6 +35,13 @@ func _ready() -> void:
 		else:
 			print("[CombatScene] ERROR: BG node '", bg_name, "' NOT FOUND as direct child. Check scene tree!")
 
+	# Fix: force all BG TextureRects to fill the viewport (they have no Control parent, so anchors don't work)
+	var vp_size = get_viewport().get_visible_rect().size
+	for bg in available_bgs:
+		bg.size = vp_size
+		bg.position = Vector2.ZERO
+		bg.stretch_mode = TextureRect.STRETCH_SCALE
+
 	print("[CombatScene] available_bgs count = ", available_bgs.size())
 	if available_bgs.size() > 0:
 		var chosen = available_bgs[randi() % available_bgs.size()]
