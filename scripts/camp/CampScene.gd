@@ -24,18 +24,66 @@ var _con_label: Label = null
 var _pow_label: Label = null
 
 func _ready() -> void:
-	# Godot 4: access AutoLoad directly via /root/<NodeName>
-	_em = get_node_or_null("/root/EncounterManager")
+	print("[CampScene] _ready() START — camp scene is loading!")
 
+	# ── Background check ───────────────────────────────────────────────────────
+	print("[CampScene] Direct children of CampScene root:")
+	for child in get_children():
+		print("  - ", child.name, " (", child.get_class(), ")")
+
+	var bg = get_node_or_null("Intermission")
+	if bg:
+		print("[CampScene] 'Intermission' (background) node FOUND")
+		print("[CampScene] Intermission.texture = ", bg.texture)
+		print("[CampScene] Intermission.visible  = ", bg.visible)
+		if bg.texture == null:
+			print("[CampScene] WARNING: Intermission background has NO texture assigned! Camp background will be invisible.")
+		else:
+			print("[CampScene] Intermission texture path = ", bg.texture.resource_path)
+	else:
+		print("[CampScene] ERROR: 'Intermission' background node NOT FOUND in scene tree!")
+
+	# ── EncounterManager check ─────────────────────────────────────────────────
+	print("[CampScene] Checking EncounterManager autoload...")
+	_em = get_node_or_null("/root/EncounterManager")
+	if _em:
+		print("[CampScene] EncounterManager FOUND → current_encounter=", _em.current_encounter,
+			" | player_level=", _em.player_level,
+			" | player_hp_carry=", _em.player_hp_carry,
+			" | player_gold=", _em.player_gold,
+			" | unspent_points=", _em.unspent_points)
+	else:
+		print("[CampScene] ERROR: EncounterManager NOT FOUND — labels will not update and buttons won't work!")
+
+	# ── @onready node checks ───────────────────────────────────────────────────
+	print("[CampScene] Checking @onready UI nodes...")
+	print("  encounter_label = ", encounter_label)
+	print("  hp_label        = ", hp_label)
+	print("  gold_label      = ", gold_label)
+	print("  heal_popup      = ", heal_popup)
+	print("  ready_btn       = ", ready_btn)
+	print("  rest_btn        = ", rest_btn)
+
+	if encounter_label == null: print("[CampScene] ERROR: $UI/StatsPanel/EncounterLabel NOT FOUND")
+	if hp_label        == null: print("[CampScene] ERROR: $UI/StatsPanel/HPLabel NOT FOUND")
+	if gold_label      == null: print("[CampScene] ERROR: $UI/StatsPanel/GoldLabel NOT FOUND")
+	if heal_popup      == null: print("[CampScene] ERROR: $UI/HealPopup NOT FOUND")
+	if ready_btn       == null: print("[CampScene] ERROR: $UI/ReadyButton NOT FOUND")
+	if rest_btn        == null: print("[CampScene] ERROR: $UI/RestButton NOT FOUND")
+
+	# ── Healing logic ──────────────────────────────────────────────────────────
 	var max_hp = _get_effective_max_hp()
+	print("[CampScene] Effective max_hp = ", max_hp)
 
 	var healed_amount: int = 0
 	if _em:
 		var hp_now = _em.player_hp_carry if _em.player_hp_carry >= 0 else max_hp
 		var heal   = int(max_hp * CAMP_AUTO_HEAL_PERCENT)
 		healed_amount = mini(heal, max_hp - hp_now)
+		print("[CampScene] hp_now=", hp_now, " | auto_heal=", heal, " | healed_amount=", healed_amount)
 		if healed_amount > 0:
 			_em.player_hp_carry = hp_now + healed_amount
+			print("[CampScene] player_hp_carry updated to ", _em.player_hp_carry)
 
 	_refresh_labels()
 
@@ -47,17 +95,28 @@ func _ready() -> void:
 
 	_build_stat_panel()
 
+	# ── Sprite layer check ─────────────────────────────────────────────────────
+	print("[CampScene] Checking SpriteLayer node...")
 	var sprite_layer = $SpriteLayer if has_node("SpriteLayer") else self
+	print("[CampScene] sprite_layer = ", sprite_layer.name)
+
 	var anchor = Node2D.new()
 	anchor.position = Vector2(KNIGHT_X, KNIGHT_Y)
 	anchor.scale    = Vector2(KNIGHT_SCALE, KNIGHT_SCALE)
 	sprite_layer.add_child(anchor)
+
+	print("[CampScene] Loading KnightSleepingSprite.gd...")
 	var sleeping_script = load("res://scripts/ui/KnightSleepingSprite.gd")
 	if sleeping_script:
+		print("[CampScene] KnightSleepingSprite.gd loaded OK")
 		anchor.add_child(sleeping_script.new())
+	else:
+		print("[CampScene] ERROR: KnightSleepingSprite.gd failed to load!")
 
 	ready_btn.pressed.connect(_on_ready_pressed)
 	rest_btn.pressed.connect(_on_rest_pressed)
+	print("[CampScene] Buttons connected")
+	print("[CampScene] _ready() END")
 
 func _get_effective_max_hp() -> int:
 	var base: int = 65
@@ -66,7 +125,9 @@ func _get_effective_max_hp() -> int:
 	return base
 
 func _refresh_labels() -> void:
+	print("[CampScene] _refresh_labels() called")
 	if not _em:
+		print("[CampScene] _refresh_labels: no EncounterManager — skipping")
 		return
 	var max_hp = _get_effective_max_hp()
 	var hp_now = _em.player_hp_carry if _em.player_hp_carry >= 0 else max_hp
@@ -77,12 +138,19 @@ func _refresh_labels() -> void:
 	gold_label.text = "Gold: %d  |  Lvl: %d  |  XP: %d (%s)" % [
 		_em.player_gold, _em.player_level, _em.player_xp, xp_str
 	]
+	print("[CampScene] Labels refreshed → encounter_label='", encounter_label.text,
+		"' hp='", hp_label.text, "' gold='", gold_label.text, "'")
 
 func _build_stat_panel() -> void:
+	print("[CampScene] _build_stat_panel() called")
 	if not _em:
+		print("[CampScene] _build_stat_panel: no EncounterManager — skipping")
 		return
 
 	var ui_layer = $UI
+	if not ui_layer:
+		print("[CampScene] ERROR: $UI not found in _build_stat_panel!")
+		return
 
 	_stat_panel = Panel.new()
 	_stat_panel.custom_minimum_size = Vector2(340, 0)
@@ -156,6 +224,7 @@ func _build_stat_panel() -> void:
 	inner.add_child(pow_desc)
 
 	_refresh_stat_panel()
+	print("[CampScene] _build_stat_panel() done")
 
 func _refresh_stat_panel() -> void:
 	if not _em or not _stat_panel:
@@ -175,6 +244,7 @@ func _refresh_stat_panel() -> void:
 	]
 
 func _on_spend_con() -> void:
+	print("[CampScene] _on_spend_con() called — unspent_points=", _em.unspent_points if _em else "NO EM")
 	if not _em or _em.unspent_points <= 0:
 		return
 	_em.unspent_points -= 1
@@ -185,6 +255,7 @@ func _on_spend_con() -> void:
 	_refresh_labels()
 
 func _on_spend_power() -> void:
+	print("[CampScene] _on_spend_power() called — unspent_points=", _em.unspent_points if _em else "NO EM")
 	if not _em or _em.unspent_points <= 0:
 		return
 	_em.unspent_points -= 1
@@ -201,13 +272,17 @@ func _fade_out_popup() -> void:
 	heal_popup.modulate.a = 1.0
 
 func _on_ready_pressed() -> void:
+	print("[CampScene] _on_ready_pressed() called")
 	var em = get_node_or_null("/root/EncounterManager")
 	if em:
+		print("[CampScene] Calling em.continue_after_camp()")
 		em.continue_after_camp()
 	else:
+		print("[CampScene] No EncounterManager — fallback to direct scene change")
 		get_tree().change_scene_to_file("res://scenes/combat/CombatScene.tscn")
 
 func _on_rest_pressed() -> void:
+	print("[CampScene] _on_rest_pressed() called — _rested=", _rested)
 	if _rested:
 		return
 	_rested = true
@@ -219,6 +294,7 @@ func _on_rest_pressed() -> void:
 		var hp_now = _em.player_hp_carry
 		var heal   = int(max_hp * REST_HEAL_PERCENT)
 		var actual = mini(heal, max_hp - hp_now)
+		print("[CampScene] Rest heal → hp_now=", hp_now, " heal=", heal, " actual=", actual)
 		if actual > 0:
 			_em.player_hp_carry = hp_now + actual
 			_refresh_labels()
