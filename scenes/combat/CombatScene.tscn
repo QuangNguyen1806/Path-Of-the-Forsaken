@@ -1,14 +1,15 @@
-[gd_scene format=3 uid="uid://2yqs1sqqor8s"]
+[gd_scene load_steps=6 format=3]
 
-[ext_resource type="Script" uid="uid://bgsnefupgxpyx" path="res://scripts/manager/CombatManager.gd" id="1"]
-[ext_resource type="Script" uid="uid://caajcq5tphbkc" path="res://scripts/entities/Player.gd" id="2"]
-[ext_resource type="Script" uid="uid://c1b5vye543jr2" path="res://scripts/CombatScene.gd" id="4"]
-[ext_resource type="Script" uid="uid://cxl8me5j3upey" path="res://scripts/ui/CombatUI.gd" id="5"]
+[ext_resource type="Script" path="res://scripts/manager/CombatManager.gd" id="1"]
+[ext_resource type="Script" path="res://scripts/entities/Player.gd" id="2"]
+[ext_resource type="Script" path="res://scripts/entities/Enemy.gd" id="3"]
+[ext_resource type="Script" path="res://scripts/CombatScene.gd" id="4"]
+[ext_resource type="Script" path="res://scripts/ui/CombatUI.gd" id="5"]
 
-[node name="CombatScene" type="Node2D" unique_id=601148233]
+[node name="CombatScene" type="Node2D"]
 script = ExtResource("4")
 
-[node name="BG1" type="TextureRect" parent="." unique_id=1398046467]
+[node name="BG1" type="TextureRect" parent="."]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -18,7 +19,7 @@ stretch_mode = 6
 expand_mode = 1
 visible = false
 
-[node name="BG2" type="TextureRect" parent="." unique_id=1398046468]
+[node name="BG2" type="TextureRect" parent="."]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -28,7 +29,7 @@ stretch_mode = 6
 expand_mode = 1
 visible = false
 
-[node name="BG3" type="TextureRect" parent="." unique_id=1398046469]
+[node name="BG3" type="TextureRect" parent="."]
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
@@ -38,94 +39,97 @@ stretch_mode = 6
 expand_mode = 1
 visible = false
 
-[node name="CombatManager" type="Node" parent="." unique_id=1672936819]
+[node name="CombatManager" type="Node" parent="."]
 script = ExtResource("1")
 
-[node name="Entities" type="Node" parent="." unique_id=474153750]
+[node name="Entities" type="Node" parent="."]
 
-[node name="PlayerNode" type="Node" parent="Entities" unique_id=386562379]
+[node name="PlayerNode" type="Node" parent="Entities"]
 script = ExtResource("2")
 
-[node name="EnemiesNode" type="Node" parent="Entities" unique_id=946593914]
+[node name="EnemiesNode" type="Node" parent="Entities"]
 
-[node name="UI" type="CanvasLayer" parent="." unique_id=2102907263]
+[node name="UI" type="CanvasLayer" parent="."]
 script = ExtResource("5")
 
-[node name="Root" type="Control" parent="UI" unique_id=1425078293]
-layout_mode = 3
-anchors_preset = 15
+[node name="Root" type="Control" parent="UI"]
 anchor_right = 1.0
 anchor_bottom = 1.0
 
-[node name="PlayerPanel" type="PanelContainer" parent="UI/Root" unique_id=1279670623]
-layout_mode = 0
+[node name="PlayerPanel" type="PanelContainer" parent="UI/Root"]
+anchor_left = 0.0
+anchor_top = 0.0
+anchor_right = 0.0
+anchor_bottom = 0.0
 offset_left = 12.0
 offset_top = 12.0
 offset_right = 300.0
 offset_bottom = 12.0
 size_flags_vertical = 0
 
-[node name="Margin" type="MarginContainer" parent="UI/Root/PlayerPanel" unique_id=622252648]
+[node name="Margin" type="MarginContainer" parent="UI/Root/PlayerPanel"]
 layout_mode = 2
 theme_override_constants/margin_left = 10
-theme_override_constants/margin_top = 6
 theme_override_constants/margin_right = 10
+theme_override_constants/margin_top = 6
 theme_override_constants/margin_bottom = 6
 
-[node name="VBox" type="VBoxContainer" parent="UI/Root/PlayerPanel/Margin" unique_id=337216437]
+[node name="VBox" type="VBoxContainer" parent="UI/Root/PlayerPanel/Margin"]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="PlayerNameLabel" type="Label" parent="UI/Root/PlayerPanel/Margin/VBox" unique_id=1340736039]
+[node name="PlayerNameLabel" type="Label" parent="UI/Root/PlayerPanel/Margin/VBox"]
 layout_mode = 2
 text = "Knight  Lvl 1"
 
-[node name="GoldLabel" type="Label" parent="UI/Root/PlayerPanel/Margin/VBox" unique_id=1333859109]
+[node name="GoldLabel" type="Label" parent="UI/Root/PlayerPanel/Margin/VBox"]
 layout_mode = 2
 text = "0 📛"
 
-[node name="HPRow" type="HBoxContainer" parent="UI/Root/PlayerPanel/Margin/VBox" unique_id=1570898800]
+[node name="HPRow" type="HBoxContainer" parent="UI/Root/PlayerPanel/Margin/VBox"]
 layout_mode = 2
 
-[node name="HPBar" type="ProgressBar" parent="UI/Root/PlayerPanel/Margin/VBox/HPRow" unique_id=2097613661]
-custom_minimum_size = Vector2(0, 22)
+[node name="HPBar" type="ProgressBar" parent="UI/Root/PlayerPanel/Margin/VBox/HPRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 22)
 max_value = 30.0
 value = 30.0
 show_percentage = false
 
-[node name="HPLabel" type="Label" parent="UI/Root/PlayerPanel/Margin/VBox/HPRow" unique_id=1307192035]
-custom_minimum_size = Vector2(55, 0)
+[node name="HPLabel" type="Label" parent="UI/Root/PlayerPanel/Margin/VBox/HPRow"]
 layout_mode = 2
+custom_minimum_size = Vector2(55, 0)
 text = "30/30"
 
-[node name="StaminaRow" type="HBoxContainer" parent="UI/Root/PlayerPanel/Margin/VBox" unique_id=1082067067]
+[node name="StaminaRow" type="HBoxContainer" parent="UI/Root/PlayerPanel/Margin/VBox"]
 layout_mode = 2
 
-[node name="StaminaBar" type="ProgressBar" parent="UI/Root/PlayerPanel/Margin/VBox/StaminaRow" unique_id=1079498689]
-custom_minimum_size = Vector2(0, 22)
+[node name="StaminaBar" type="ProgressBar" parent="UI/Root/PlayerPanel/Margin/VBox/StaminaRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+custom_minimum_size = Vector2(0, 22)
 max_value = 6.0
+value = 0.0
 show_percentage = false
 
-[node name="StaminaLabel" type="Label" parent="UI/Root/PlayerPanel/Margin/VBox/StaminaRow" unique_id=1362754098]
-custom_minimum_size = Vector2(40, 0)
+[node name="StaminaLabel" type="Label" parent="UI/Root/PlayerPanel/Margin/VBox/StaminaRow"]
 layout_mode = 2
+custom_minimum_size = Vector2(40, 0)
 text = "0/6"
 
-[node name="EnemyArea" type="VBoxContainer" parent="UI/Root" unique_id=1303097124]
-layout_mode = 0
+[node name="EnemyArea" type="VBoxContainer" parent="UI/Root"]
 anchor_left = 1.0
+anchor_top = 0.0
 anchor_right = 1.0
+anchor_bottom = 0.0
 offset_left = -310.0
 offset_top = 12.0
 offset_right = -12.0
 offset_bottom = 12.0
+grow_vertical = 1
 
-[node name="CombatLog" type="PanelContainer" parent="UI/Root" unique_id=1975614949]
-layout_mode = 0
+[node name="CombatLog" type="PanelContainer" parent="UI/Root"]
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 1.0
@@ -136,16 +140,15 @@ offset_right = -12.0
 offset_bottom = -72.0
 grow_vertical = 0
 
-[node name="ScrollContainer" type="ScrollContainer" parent="UI/Root/CombatLog" unique_id=758647324]
+[node name="ScrollContainer" type="ScrollContainer" parent="UI/Root/CombatLog"]
 layout_mode = 2
 follow_focus = true
 
-[node name="LogVBox" type="VBoxContainer" parent="UI/Root/CombatLog/ScrollContainer" unique_id=1341495592]
+[node name="LogVBox" type="VBoxContainer" parent="UI/Root/CombatLog/ScrollContainer"]
 layout_mode = 2
 size_flags_horizontal = 3
 
-[node name="BottomBar" type="HBoxContainer" parent="UI/Root" unique_id=517022381]
-layout_mode = 0
+[node name="BottomBar" type="HBoxContainer" parent="UI/Root"]
 anchor_left = 0.5
 anchor_top = 1.0
 anchor_right = 0.5
@@ -156,29 +159,27 @@ offset_right = 330.0
 offset_bottom = -8.0
 alignment = 1
 
-[node name="FightButton" type="Button" parent="UI/Root/BottomBar" unique_id=1581657413]
-custom_minimum_size = Vector2(155, 52)
+[node name="FightButton" type="Button" parent="UI/Root/BottomBar"]
 layout_mode = 2
+custom_minimum_size = Vector2(155, 52)
 text = "Fight"
 
-[node name="ItemsButton" type="Button" parent="UI/Root/BottomBar" unique_id=1582353428]
-custom_minimum_size = Vector2(155, 52)
+[node name="ItemsButton" type="Button" parent="UI/Root/BottomBar"]
 layout_mode = 2
+custom_minimum_size = Vector2(155, 52)
 text = "Items"
 
-[node name="FocusButton" type="Button" parent="UI/Root/BottomBar" unique_id=1980735143]
-custom_minimum_size = Vector2(155, 52)
+[node name="FocusButton" type="Button" parent="UI/Root/BottomBar"]
 layout_mode = 2
+custom_minimum_size = Vector2(155, 52)
 text = "Focus"
 
-[node name="BlockButton" type="Button" parent="UI/Root/BottomBar" unique_id=95100920]
-custom_minimum_size = Vector2(155, 52)
+[node name="BlockButton" type="Button" parent="UI/Root/BottomBar"]
 layout_mode = 2
+custom_minimum_size = Vector2(155, 52)
 text = "Block"
 
-[node name="SkillPanel" type="PanelContainer" parent="UI/Root" unique_id=971371516]
-visible = false
-layout_mode = 0
+[node name="SkillPanel" type="PanelContainer" parent="UI/Root"]
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -187,22 +188,21 @@ offset_left = -300.0
 offset_top = -80.0
 offset_right = 300.0
 offset_bottom = 80.0
+visible = false
 
-[node name="VBox" type="VBoxContainer" parent="UI/Root/SkillPanel" unique_id=1600214659]
+[node name="VBox" type="VBoxContainer" parent="UI/Root/SkillPanel"]
 layout_mode = 2
 
-[node name="BackButton" type="Button" parent="UI/Root/SkillPanel/VBox" unique_id=341818429]
-custom_minimum_size = Vector2(80, 28)
+[node name="BackButton" type="Button" parent="UI/Root/SkillPanel/VBox"]
 layout_mode = 2
 text = "← Back"
+custom_minimum_size = Vector2(80, 28)
 
-[node name="SkillsHBox" type="HBoxContainer" parent="UI/Root/SkillPanel/VBox" unique_id=1013057720]
+[node name="SkillsHBox" type="HBoxContainer" parent="UI/Root/SkillPanel/VBox"]
 layout_mode = 2
 alignment = 1
 
-[node name="EnemyTargetPopup" type="PanelContainer" parent="UI/Root" unique_id=1878609138]
-visible = false
-layout_mode = 0
+[node name="EnemyTargetPopup" type="PanelContainer" parent="UI/Root"]
 anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
@@ -211,18 +211,19 @@ offset_left = -120.0
 offset_top = -150.0
 offset_right = 120.0
 offset_bottom = 150.0
+visible = false
 
-[node name="VBox" type="VBoxContainer" parent="UI/Root/EnemyTargetPopup" unique_id=606397165]
+[node name="VBox" type="VBoxContainer" parent="UI/Root/EnemyTargetPopup"]
 layout_mode = 2
 
-[node name="ChooseLabel" type="Label" parent="UI/Root/EnemyTargetPopup/VBox" unique_id=1494847320]
+[node name="ChooseLabel" type="Label" parent="UI/Root/EnemyTargetPopup/VBox"]
 layout_mode = 2
-text = "Choose Target:"
 horizontal_alignment = 1
+text = "Choose Target:"
 
-[node name="TargetButtonsVBox" type="VBoxContainer" parent="UI/Root/EnemyTargetPopup/VBox" unique_id=1707309759]
+[node name="TargetButtonsVBox" type="VBoxContainer" parent="UI/Root/EnemyTargetPopup/VBox"]
 layout_mode = 2
 
-[node name="BackButton" type="Button" parent="UI/Root/EnemyTargetPopup/VBox" unique_id=41909401]
+[node name="BackButton" type="Button" parent="UI/Root/EnemyTargetPopup/VBox"]
 layout_mode = 2
 text = "← Back"
