@@ -4,12 +4,12 @@ extends Node2D
 @onready var player_node    = $Entities/PlayerNode
 @onready var enemies_node   = $Entities/EnemiesNode
 
-# ── Sprite layout ────────────────────────────────────────────────────────────
+# ── Sprite layout ─────────────────────────────────────────────────────────────
 # BattleEntity extends Node (no position). Sprites live on separate Node2D
 # anchors added directly to the scene tree.
 #
-# FLOOR_Y      — tweak to match where your background's ground line sits
-# PLAYER_X     — left side of screen, facing right
+# FLOOR_Y       — tweak to match where your background ground line sits
+# PLAYER_X      — left side of screen, facing right
 # ENEMY_START_X — right side, enemies face left (scale.x is flipped)
 const FLOOR_Y       = 440
 const PLAYER_X      = 220
@@ -17,8 +17,30 @@ const ENEMY_START_X = 820
 const ENEMY_SPACING = 120
 const SPRITE_SCALE  = 2.0
 
+# ── Background paths ──────────────────────────────────────────────────────────
+# Put your 3 combat background images in res://assets/backgrounds/ and name
+# them exactly as listed below (or change the paths to match your filenames).
+const COMBAT_BACKGROUNDS: Array = [
+	"res://assets/backgrounds/bg_combat_1.png",
+	"res://assets/backgrounds/bg_combat_2.png",
+	"res://assets/backgrounds/bg_combat_3.png",
+]
+
 func _ready() -> void:
 	var ui = get_node("UI")
+
+	# ── Random background ─────────────────────────────────────────────────────
+	# Expects a TextureRect node named "Background" as first child of this scene.
+	# In the editor: Add Child → TextureRect, rename to Background,
+	# set Layout to Full Rect, Stretch Mode to Scale, leave Texture empty.
+	var bg_node = get_node_or_null("Background")
+	if bg_node and bg_node is TextureRect:
+		var paths: Array = COMBAT_BACKGROUNDS.filter(
+			func(p): return ResourceLoader.exists(p)
+		)
+		if paths.size() > 0:
+			var chosen = paths[randi() % paths.size()]
+			bg_node.texture = load(chosen)
 
 	# ── Player stats ──────────────────────────────────────────────────────────
 	var player_stats = CharacterStats.new()
