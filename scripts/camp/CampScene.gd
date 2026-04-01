@@ -40,7 +40,7 @@ var _con_label: Label = null
 var _pow_label: Label = null
 
 func _ready() -> void:
-	_em = Engine.get_singleton("EncounterManager") if Engine.has_singleton("EncounterManager") else null
+	_em = Engine.get_singleton("GameRun") if Engine.has_singleton("GameRun") else null
 
 	var max_hp = _get_effective_max_hp()
 
@@ -56,17 +56,17 @@ func _ready() -> void:
 	# ── Refresh stats panel ───────────────────────────────────────────────────
 	_refresh_labels()
 
-	# ── Heal popup ──────────────────────────────────────────────────────────────
+	# ── Heal popup ────────────────────────────────────────────────────────────
 	heal_popup.visible = false
 	if healed_amount > 0:
 		heal_popup.text    = "+%d HP" % healed_amount
 		heal_popup.visible = true
 		_fade_out_popup()
 
-	# ── Stat allocation panel ──────────────────────────────────────────────────
+	# ── Stat allocation panel ────────────────────────────────────────────────
 	_build_stat_panel()
 
-	# ── Sleeping knight ────────────────────────────────────────────────────────
+	# ── Sleeping knight ─────────────────────────────────────────────────────────
 	var sprite_layer = $SpriteLayer if has_node("SpriteLayer") else self
 	var anchor = Node2D.new()
 	anchor.position = Vector2(KNIGHT_X, KNIGHT_Y)
@@ -80,14 +80,14 @@ func _ready() -> void:
 	ready_btn.pressed.connect(_on_ready_pressed)
 	rest_btn.pressed.connect(_on_rest_pressed)
 
-# ── Returns effective max HP including CON investment ─────────────────────────
+# ── Returns effective max HP including CON investment ─────────────────────────────
 func _get_effective_max_hp() -> int:
 	var base: int = 65
 	if _em:
 		base += _em.player_con * 5
 	return base
 
-# ── Refresh the three stat labels ─────────────────────────────────────────────
+# ── Refresh the three stat labels ─────────────────────────────────────────────────
 func _refresh_labels() -> void:
 	if not _em:
 		return
@@ -101,7 +101,7 @@ func _refresh_labels() -> void:
 		_em.player_gold, _em.player_level, _em.player_xp, xp_str
 	]
 
-# ── Stat allocation panel (dynamically built, always visible at camp) ──────────
+# ── Stat allocation panel (dynamically built, always visible at camp) ─────────────────
 func _build_stat_panel() -> void:
 	if not _em:
 		return
@@ -138,7 +138,7 @@ func _build_stat_panel() -> void:
 	_points_label.add_theme_font_size_override("font_size", 14)
 	inner.add_child(_points_label)
 
-	# ── Constitution row ────────────────────────────────────────────────────────
+	# ── Constitution row ──────────────────────────────────────────────────────────
 	var con_row = HBoxContainer.new()
 	con_row.add_theme_constant_override("separation", 8)
 	inner.add_child(con_row)
@@ -160,7 +160,7 @@ func _build_stat_panel() -> void:
 	con_desc.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
 	inner.add_child(con_desc)
 
-	# ── Power row ────────────────────────────────────────────────────────────────
+	# ── Power row ──────────────────────────────────────────────────────────────
 	var pow_row = HBoxContainer.new()
 	pow_row.add_theme_constant_override("separation", 8)
 	inner.add_child(pow_row)
@@ -220,7 +220,7 @@ func _on_spend_power() -> void:
 	_refresh_stat_panel()
 	_refresh_labels()
 
-# ── Utilities ─────────────────────────────────────────────────────────────────
+# ── Utilities ───────────────────────────────────────────────────────────────
 
 func _fade_out_popup() -> void:
 	await get_tree().create_timer(1.5).timeout
