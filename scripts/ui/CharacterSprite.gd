@@ -22,7 +22,7 @@ func _draw() -> void:
 	var oy = -60.0 + bob
 
 	# Shadow
-	draw_ellipse(Vector2(ox + 22, 28), Vector2(26, 8), shadow_c)
+	fill_ellipse(Vector2(ox + 22, 28), Vector2(26, 8), shadow_c)
 
 	# Legs
 	draw_rect(Rect2(ox + 8,  oy + 80, 12, 26), steel_dark)
@@ -67,7 +67,7 @@ func _draw() -> void:
 	# Helmet trim
 	draw_rect(Rect2(ox + 10, oy + 10, 24, 5), gold_trim)
 
-func draw_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
+func fill_ellipse(center: Vector2, radii: Vector2, color: Color) -> void:
 	var pts = PackedVector2Array()
 	for i in 32:
 		var angle = i * TAU / 32.0
