@@ -10,10 +10,8 @@ const ENEMY_START_X = 820
 const ENEMY_SPACING = 120
 const SPRITE_SCALE  = 2.0
 
-# ── Background nodes ─────────────────────────────────────────────────────────
-# Three TextureRect children named BG1, BG2, BG3.
-# Assign each one's Texture in the Inspector to your 3 combat backgrounds.
-# The script shows one at random and hides the others.
+# Three TextureRect children named BG1, BG2, BG3 (direct children of this Node2D).
+# The script hides all then shows one at random.
 const BG_NODE_NAMES: Array = ["BG1", "BG2", "BG3"]
 
 func _ready() -> void:
@@ -24,8 +22,12 @@ func _ready() -> void:
 	for bg_name in BG_NODE_NAMES:
 		var n = get_node_or_null(bg_name)
 		if n != null:
-			n.visible = false   # hide all first
+			if n.texture == null:
+				push_warning("CombatScene: node '%s' found but Texture is not assigned in the Inspector!" % bg_name)
+			n.visible = false
 			available_bgs.append(n)
+		else:
+			push_warning("CombatScene: expected child node '%s' not found as direct child." % bg_name)
 
 	if available_bgs.size() > 0:
 		var chosen = available_bgs[randi() % available_bgs.size()]
@@ -33,7 +35,7 @@ func _ready() -> void:
 	else:
 		push_warning("CombatScene: no BG1/BG2/BG3 TextureRect nodes found as direct children.")
 
-	# ── Player stats ───────────────────────────────────────────────────────────
+	# ── Player stats (base values — con/str_stat restored from EncounterManager below) ──
 	var player_stats = CharacterStats.new()
 	player_stats.max_hp                 = 65
 	player_stats.base_damage            = 7
@@ -46,6 +48,7 @@ func _ready() -> void:
 		var em = Engine.get_singleton("EncounterManager")
 		player_node.level = em.player_level
 		player_node.call("setup")
+		# restore_player_state applies con/str_stat THEN sets current_hp
 		em.restore_player_state(player_node)
 	else:
 		player_node.level = 5
@@ -113,15 +116,15 @@ func _ready() -> void:
 
 func _on_combat_ended(player_won: bool) -> void:
 	if player_won:
-		# Collect gold/xp — NO HP heal here, healing happens at camp
-		for enemy in enemies_node.get_children():
-			player_node.gold += enemy.gold_reward
-			if player_node.get("xp") != null:
-				player_node.xp += enemy.xp_reward
-
-		# Save state and always go to camp
 		if Engine.has_singleton("EncounterManager"):
 			var em = Engine.get_singleton("EncounterManager")
+			# Collect gold and XP from all defeated enemies
+			for enemy in enemies_node.get_children():
+				player_node.gold += enemy.gold_reward
+				# Route XP through em.add_xp() so level-up triggers automatically
+				em.add_xp(enemy.xp_reward)
+			# Sync player xp var so it's readable from the player object if needed
+			player_node.set("xp", em.player_xp)
 			em.save_player_state(player_node)
 			await get_tree().create_timer(1.2).timeout
 			em.next_encounter_or_camp()
