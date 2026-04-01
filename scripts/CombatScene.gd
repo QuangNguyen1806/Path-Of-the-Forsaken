@@ -4,53 +4,34 @@ extends Node2D
 @onready var player_node    = $Entities/PlayerNode
 @onready var enemies_node   = $Entities/EnemiesNode
 
-# ── Sprite layout ─────────────────────────────────────────────────────────────
 const FLOOR_Y       = 440
 const PLAYER_X      = 220
 const ENEMY_START_X = 820
 const ENEMY_SPACING = 120
 const SPRITE_SCALE  = 2.0
 
-# ── Combat background paths ───────────────────────────────────────────────────
-# Place your 3 combat BG images here. Names must match exactly.
-const COMBAT_BACKGROUNDS: Array = [
-	"res://assets/backgrounds/bg_combat_1.png",
-	"res://assets/backgrounds/bg_combat_2.png",
-	"res://assets/backgrounds/bg_combat_3.png",
-]
+# ── Background nodes ─────────────────────────────────────────────────────────
+# Three TextureRect children named BG1, BG2, BG3.
+# Assign each one's Texture in the Inspector to your 3 combat backgrounds.
+# The script shows one at random and hides the others.
+const BG_NODE_NAMES: Array = ["BG1", "BG2", "BG3"]
 
 func _ready() -> void:
 	var ui = get_node("UI")
 
-	# ── Random combat background ───────────────────────────────────────────────
-	# Looks for a TextureRect named exactly "Background" (not "Intermission").
-	# Make sure your CombatScene tree has:
-	#   CombatScene
-	#   ├── Background   (TextureRect) ← combat BG, leave Texture empty in editor
-	#   ├── Intermission (TextureRect) ← NOT in CombatScene! Belongs in CampScene only
-	#   ├── CombatManager
-	#   └── ...
-	var bg_node = get_node_or_null("Background")
-	if bg_node is TextureRect:
-		# Force full-screen fill
-		bg_node.anchor_left   = 0.0
-		bg_node.anchor_top    = 0.0
-		bg_node.anchor_right  = 1.0
-		bg_node.anchor_bottom = 1.0
-		bg_node.offset_left   = 0
-		bg_node.offset_top    = 0
-		bg_node.offset_right  = 0
-		bg_node.offset_bottom = 0
-		bg_node.stretch_mode  = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-		bg_node.expand_mode   = TextureRect.EXPAND_IGNORE_SIZE
+	# ── Pick a random background ───────────────────────────────────────────────
+	var available_bgs: Array = []
+	for bg_name in BG_NODE_NAMES:
+		var n = get_node_or_null(bg_name)
+		if n != null:
+			n.visible = false   # hide all first
+			available_bgs.append(n)
 
-		var valid: Array = COMBAT_BACKGROUNDS.filter(func(p): return ResourceLoader.exists(p))
-		if valid.size() > 0:
-			bg_node.texture = load(valid[randi() % valid.size()])
-		else:
-			push_warning("CombatScene: no backgrounds found in res://assets/backgrounds/ — add bg_combat_1/2/3.png")
+	if available_bgs.size() > 0:
+		var chosen = available_bgs[randi() % available_bgs.size()]
+		chosen.visible = true
 	else:
-		push_warning("CombatScene: no TextureRect named 'Background' found as direct child. Add one in the editor.")
+		push_warning("CombatScene: no BG1/BG2/BG3 TextureRect nodes found as direct children.")
 
 	# ── Player stats ───────────────────────────────────────────────────────────
 	var player_stats = CharacterStats.new()
@@ -70,7 +51,7 @@ func _ready() -> void:
 		player_node.level = 5
 		player_node.call("setup")
 
-	# ── Player sprite anchor ───────────────────────────────────────────────────
+	# ── Player sprite anchor ──────────────────────────────────────────────────
 	var char_sprite_script = load("res://scripts/ui/CharacterSprite.gd")
 	if char_sprite_script:
 		var player_anchor = Node2D.new()
@@ -132,16 +113,20 @@ func _ready() -> void:
 
 func _on_combat_ended(player_won: bool) -> void:
 	if player_won:
+		# Collect gold/xp — NO HP heal here, healing happens at camp
 		for enemy in enemies_node.get_children():
 			player_node.gold += enemy.gold_reward
 			if player_node.get("xp") != null:
 				player_node.xp += enemy.xp_reward
+
+		# Save state and always go to camp
 		if Engine.has_singleton("EncounterManager"):
-			Engine.get_singleton("EncounterManager").save_player_state(player_node)
-		await get_tree().create_timer(1.5).timeout
-		if Engine.has_singleton("EncounterManager"):
-			Engine.get_singleton("EncounterManager").next_encounter_or_camp()
+			var em = Engine.get_singleton("EncounterManager")
+			em.save_player_state(player_node)
+			await get_tree().create_timer(1.2).timeout
+			em.next_encounter_or_camp()
 		else:
+			await get_tree().create_timer(1.2).timeout
 			get_tree().reload_current_scene()
 	else:
 		_show_game_over()
