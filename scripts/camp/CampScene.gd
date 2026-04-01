@@ -1,26 +1,11 @@
 # CampScene — shown between every encounter.
-#
-# Scene tree expected (CampScene.tscn):
-#   CampScene        (Node2D)      ← this script
-#   ├── Intermission (TextureRect)  ← camp background (Texture set in Inspector)
-#   ├── SpriteLayer  (Node2D)       ← sleeping knight spawns here
-#   └── UI           (CanvasLayer)
-#       ├── StatsPanel   (Panel)
-#       │   ├── EncounterLabel (Label)
-#       │   ├── HPLabel        (Label)
-#       │   └── GoldLabel      (Label)
-#       ├── HealPopup    (Label)     ← bottom-left green fade popup
-#       ├── ReadyButton  (Button)
-#       └── RestButton   (Button)
 extends Node2D
 
 const KNIGHT_X     = 400
 const KNIGHT_Y     = 460
 const KNIGHT_SCALE = 2.0
 
-# 15% auto-heal on camp entry
 const CAMP_AUTO_HEAL_PERCENT = 0.15
-# Manual rest heals an extra 15% (once per camp, button press)
 const REST_HEAL_PERCENT = 0.15
 
 @onready var encounter_label = $UI/StatsPanel/EncounterLabel
@@ -33,18 +18,17 @@ const REST_HEAL_PERCENT = 0.15
 var _em
 var _rested: bool = false
 
-# Stat panel nodes (built dynamically)
 var _stat_panel: Panel = null
 var _points_label: Label = null
 var _con_label: Label = null
 var _pow_label: Label = null
 
 func _ready() -> void:
-	_em = Engine.get_singleton("GameRun") if Engine.has_singleton("GameRun") else null
+	# Godot 4: access AutoLoad directly via /root/<NodeName>
+	_em = get_node_or_null("/root/EncounterManager")
 
 	var max_hp = _get_effective_max_hp()
 
-	# ── Auto-heal 15% on camp entry ─────────────────────────────────────────────
 	var healed_amount: int = 0
 	if _em:
 		var hp_now = _em.player_hp_carry if _em.player_hp_carry >= 0 else max_hp
@@ -53,20 +37,16 @@ func _ready() -> void:
 		if healed_amount > 0:
 			_em.player_hp_carry = hp_now + healed_amount
 
-	# ── Refresh stats panel ───────────────────────────────────────────────────
 	_refresh_labels()
 
-	# ── Heal popup ────────────────────────────────────────────────────────────
 	heal_popup.visible = false
 	if healed_amount > 0:
 		heal_popup.text    = "+%d HP" % healed_amount
 		heal_popup.visible = true
 		_fade_out_popup()
 
-	# ── Stat allocation panel ────────────────────────────────────────────────
 	_build_stat_panel()
 
-	# ── Sleeping knight ─────────────────────────────────────────────────────────
 	var sprite_layer = $SpriteLayer if has_node("SpriteLayer") else self
 	var anchor = Node2D.new()
 	anchor.position = Vector2(KNIGHT_X, KNIGHT_Y)
@@ -76,18 +56,15 @@ func _ready() -> void:
 	if sleeping_script:
 		anchor.add_child(sleeping_script.new())
 
-	# ── Button wiring ───────────────────────────────────────────────────────────
 	ready_btn.pressed.connect(_on_ready_pressed)
 	rest_btn.pressed.connect(_on_rest_pressed)
 
-# ── Returns effective max HP including CON investment ─────────────────────────────
 func _get_effective_max_hp() -> int:
 	var base: int = 65
 	if _em:
 		base += _em.player_con * 5
 	return base
 
-# ── Refresh the three stat labels ─────────────────────────────────────────────────
 func _refresh_labels() -> void:
 	if not _em:
 		return
@@ -101,7 +78,6 @@ func _refresh_labels() -> void:
 		_em.player_gold, _em.player_level, _em.player_xp, xp_str
 	]
 
-# ── Stat allocation panel (dynamically built, always visible at camp) ─────────────────
 func _build_stat_panel() -> void:
 	if not _em:
 		return
@@ -110,7 +86,6 @@ func _build_stat_panel() -> void:
 
 	_stat_panel = Panel.new()
 	_stat_panel.custom_minimum_size = Vector2(340, 0)
-	# Position top-left under the existing StatsPanel (which ends around y=140)
 	_stat_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
 	_stat_panel.position = Vector2(20, 150)
 	ui_layer.add_child(_stat_panel)
@@ -138,7 +113,6 @@ func _build_stat_panel() -> void:
 	_points_label.add_theme_font_size_override("font_size", 14)
 	inner.add_child(_points_label)
 
-	# ── Constitution row ──────────────────────────────────────────────────────────
 	var con_row = HBoxContainer.new()
 	con_row.add_theme_constant_override("separation", 8)
 	inner.add_child(con_row)
@@ -160,7 +134,6 @@ func _build_stat_panel() -> void:
 	con_desc.add_theme_color_override("font_color", Color(0.7, 0.7, 0.7))
 	inner.add_child(con_desc)
 
-	# ── Power row ──────────────────────────────────────────────────────────────
 	var pow_row = HBoxContainer.new()
 	pow_row.add_theme_constant_override("separation", 8)
 	inner.add_child(pow_row)
@@ -206,7 +179,6 @@ func _on_spend_con() -> void:
 		return
 	_em.unspent_points -= 1
 	_em.player_con += 1
-	# Give the player the bonus 5 HP immediately (don't just raise the ceiling)
 	if _em.player_hp_carry >= 0:
 		_em.player_hp_carry = mini(_em.player_hp_carry + 5, _get_effective_max_hp())
 	_refresh_stat_panel()
@@ -220,8 +192,6 @@ func _on_spend_power() -> void:
 	_refresh_stat_panel()
 	_refresh_labels()
 
-# ── Utilities ───────────────────────────────────────────────────────────────
-
 func _fade_out_popup() -> void:
 	await get_tree().create_timer(1.5).timeout
 	var tween = create_tween()
@@ -231,8 +201,9 @@ func _fade_out_popup() -> void:
 	heal_popup.modulate.a = 1.0
 
 func _on_ready_pressed() -> void:
-	if _em:
-		_em.continue_after_camp()
+	var em = get_node_or_null("/root/EncounterManager")
+	if em:
+		em.continue_after_camp()
 	else:
 		get_tree().change_scene_to_file("res://scenes/combat/CombatScene.tscn")
 

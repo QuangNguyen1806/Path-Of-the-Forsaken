@@ -35,7 +35,7 @@ func _ready() -> void:
 	else:
 		push_warning("CombatScene: no BG1/BG2/BG3 TextureRect nodes found as direct children.")
 
-	# ── Player stats (base values — con/str_stat restored from GameRun below) ──
+	# ── Player stats (base values — con/str_stat restored from EncounterManager below) ──
 	var player_stats = CharacterStats.new()
 	player_stats.max_hp                 = 65
 	player_stats.base_damage            = 7
@@ -44,11 +44,11 @@ func _ready() -> void:
 	player_stats.block_damage_reduction = 0.50
 	player_node.stats = player_stats
 
-	if Engine.has_singleton("GameRun"):
-		var em = Engine.get_singleton("GameRun")
+	# Access EncounterManager directly as an AutoLoad global (Godot 4 pattern)
+	var em = get_node_or_null("/root/EncounterManager")
+	if em:
 		player_node.level = em.player_level
 		player_node.call("setup")
-		# restore_player_state applies con/str_stat THEN sets current_hp
 		em.restore_player_state(player_node)
 	else:
 		player_node.level = 5
@@ -65,12 +65,13 @@ func _ready() -> void:
 
 	# ── Spawn enemies ──────────────────────────────────────────────────────────
 	var encounter_index = 0
-	if Engine.has_singleton("GameRun"):
-		encounter_index = Engine.get_singleton("GameRun").current_encounter
+	var em2 = get_node_or_null("/root/EncounterManager")
+	if em2:
+		encounter_index = em2.current_encounter
 
 	var EnemyScript       = load("res://scripts/entities/Enemy.gd")
 	var EnemySpriteScript = load("res://scripts/ui/EnemySprite.gd")
-	var templates = Enemies.pick_team_for_encounter(encounter_index)
+	var templates = EnemyPool.pick_team_for_encounter(encounter_index)
 
 	for i in templates.size():
 		var template = templates[i]
@@ -115,15 +116,13 @@ func _ready() -> void:
 	combat_manager.connect("combat_ended", _on_combat_ended)
 
 func _on_combat_ended(player_won: bool) -> void:
+	var em = get_node_or_null("/root/EncounterManager")
 	if player_won:
-		if Engine.has_singleton("GameRun"):
-			var em = Engine.get_singleton("GameRun")
+		if em:
 			# Collect gold and XP from all defeated enemies
 			for enemy in enemies_node.get_children():
 				player_node.gold += enemy.gold_reward
-				# Route XP through em.add_xp() so level-up triggers automatically
 				em.add_xp(enemy.xp_reward)
-			# Sync player xp var so it's readable from the player object if needed
 			player_node.set("xp", em.player_xp)
 			em.save_player_state(player_node)
 			await get_tree().create_timer(1.2).timeout
@@ -180,7 +179,8 @@ func _show_game_over() -> void:
 	btn.pressed.connect(_on_restart_pressed)
 
 func _on_restart_pressed() -> void:
-	if Engine.has_singleton("GameRun"):
-		Engine.get_singleton("GameRun").start_run()
+	var em = get_node_or_null("/root/EncounterManager")
+	if em:
+		em.start_run()
 	else:
 		get_tree().reload_current_scene()
