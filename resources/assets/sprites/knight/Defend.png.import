@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://03tkgbicqwvi"
-path="res://.godot/imported/bg_combat_1.png-68e52004e70e18c4923b3ea9737aa16f.ctex"
+uid="uid://dghilwwlxvfpx"
+path="res://.godot/imported/Defend.png-5dfaea2d2220daa1db7aa6f8c02ded18.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://resources/assets/bg_combat_1.png"
-dest_files=["res://.godot/imported/bg_combat_1.png-68e52004e70e18c4923b3ea9737aa16f.ctex"]
+source_file="res://resources/assets/sprites/knight/Defend.png"
+dest_files=["res://.godot/imported/Defend.png-5dfaea2d2220daa1db7aa6f8c02ded18.ctex"]
 
 [params]
 

@@ -111,11 +111,20 @@ func _ready() -> void:
 	var sprite_layer: Node2D = $Stage/SpriteLayer
 	_knight_anchor = Node2D.new()
 	sprite_layer.add_child(_knight_anchor)
-	var sleeping_script: Script = load("res://scripts/ui/KnightSleepingSprite.gd") as Script
-	if sleeping_script:
-		_knight_anchor.add_child(sleeping_script.new())
+	var dead_sheet := load("res://resources/assets/sprites/knight/Dead.png") as Texture2D
+	if dead_sheet:
+		var sleeping_frame := AtlasTexture.new()
+		sleeping_frame.atlas = dead_sheet
+		# Dead sheet is 480x86 with 5 frames; use final frame as sleeping pose.
+		sleeping_frame.region = Rect2(384, 0, 96, 86)
+		var sleep_sprite := Sprite2D.new()
+		sleep_sprite.texture = sleeping_frame
+		sleep_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		sleep_sprite.centered = true
+		sleep_sprite.offset = Vector2(0.0, -43.0)
+		_knight_anchor.add_child(sleep_sprite)
 	else:
-		push_error("CampScene: KnightSleepingSprite.gd failed to load")
+		push_error("CampScene: Dead.png failed to load for sleeping sprite")
 
 	_layout_stage()
 

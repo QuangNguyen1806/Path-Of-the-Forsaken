@@ -3,9 +3,9 @@ extends Node
 const DEBUG_SCENES := false
 
 const BG_TEXTURE_PATHS: PackedStringArray = [
-	"res://resources/assets/bg_combat_1.png",
-	"res://resources/assets/bg_combat_2.png",
-	"res://resources/assets/bg_combat_3.png",
+	"res://resources/assets/background/bg_combat_1.png",
+	"res://resources/assets/background/bg_combat_2.png",
+	"res://resources/assets/background/bg_combat_3.png",
 ]
 
 @onready var combat_manager: Node = $CombatManager
@@ -23,9 +23,19 @@ const BG_TEXTURE_PATHS: PackedStringArray = [
 @export var design_ref_min_size: float = 720.0
 @export var sprite_scale_min: float = 1.0
 @export var sprite_scale_max: float = 3.5
+@export var battle_y_offset_px: float = 88.0
+@export var player_scale_multiplier: float = 1.5
+@export var enemy_scale_multiplier: float = 1.5
 
 var _player_sprite_anchor: Node2D
 var _enemy_sprite_anchors: Array[Node2D] = []
+var _player_animator: AnimatedSprite2D
+var _player_home_position: Vector2 = Vector2.ZERO
+var _last_player_hp: int = -1
+var _attack_anim_running: bool = false
+var _pending_skill_name: String = ""
+var _pending_target
+var _is_blocking_visual: bool = false
 
 
 func _ready() -> void:
@@ -56,13 +66,16 @@ func _ready() -> void:
 
 	_apply_equipment_bonuses_to_player(player_node, run_inventory)
 
-	var char_sprite_script: Script = load("res://scripts/ui/CharacterSprite.gd") as Script
-	if char_sprite_script:
+	var knight_anim_script: Script = load("res://scripts/ui/KnightAnimator.gd") as Script
+	if knight_anim_script:
 		_player_sprite_anchor = Node2D.new()
 		stage.add_child(_player_sprite_anchor)
-		_player_sprite_anchor.add_child(char_sprite_script.new())
+		_player_animator = knight_anim_script.new() as AnimatedSprite2D
+		if _player_animator:
+			_player_animator.name = "KnightAnimator"
+			_player_sprite_anchor.add_child(_player_animator)
 	else:
-		push_error("CombatScene: CharacterSprite.gd failed to load")
+		push_error("CombatScene: KnightAnimator.gd failed to load")
 
 	var encounter_index := 0
 	if em:
@@ -113,6 +126,12 @@ func _ready() -> void:
 
 	var enemy_list: Array = enemies_node.get_children()
 	combat_manager.call("setup", player_node, enemy_list)
+	combat_manager.connect("player_skill_animation", _on_player_skill_animation)
+	combat_manager.connect("player_block_animation", _on_player_block_animation)
+	combat_manager.connect("player_turn_started", _on_player_turn_started_visual)
+	player_node.hp_changed.connect(_on_player_hp_changed)
+	player_node.entity_died.connect(_on_player_died_visual)
+	_last_player_hp = player_node.current_hp
 
 	var ui: CanvasLayer = $UI as CanvasLayer
 	ui.call("init", player_node, combat_manager)
@@ -147,15 +166,19 @@ func _layout_stage() -> void:
 		sprite_scale_max
 	)
 	if _player_sprite_anchor:
-		_player_sprite_anchor.position = Vector2(size.x * player_x_fraction, size.y * floor_y_fraction)
-		_player_sprite_anchor.scale = Vector2(scale_f, scale_f)
+		_player_home_position = Vector2(size.x * player_x_fraction, size.y * floor_y_fraction)
+		_player_home_position.y += battle_y_offset_px
+		if not _attack_anim_running:
+			_player_sprite_anchor.position = _player_home_position
+		_player_sprite_anchor.scale = Vector2(scale_f * player_scale_multiplier, scale_f * player_scale_multiplier)
 	for i in _enemy_sprite_anchors.size():
 		var anchor: Node2D = _enemy_sprite_anchors[i]
 		anchor.position = Vector2(
 			size.x * enemy_start_x_fraction + float(i) * size.x * enemy_spacing_fraction,
 			size.y * floor_y_fraction
 		)
-		anchor.scale = Vector2(-scale_f, scale_f)
+		anchor.position.y += battle_y_offset_px
+		anchor.scale = Vector2(-scale_f * enemy_scale_multiplier, scale_f * enemy_scale_multiplier)
 
 
 func _log(msg: String) -> void:
@@ -253,6 +276,76 @@ func _on_restart_pressed() -> void:
 		em.start_run()
 	else:
 		get_tree().reload_current_scene()
+
+
+func _on_player_skill_animation(skill_name: String, target) -> void:
+	if _attack_anim_running:
+		_pending_skill_name = skill_name
+		_pending_target = target
+		return
+	_run_player_skill_animation(skill_name, target)
+
+
+func _run_player_skill_animation(skill_name: String, target) -> void:
+	if _player_animator == null or _player_sprite_anchor == null:
+		return
+	if _player_animator.get("animation") == "dead":
+		return
+	_attack_anim_running = true
+	_is_blocking_visual = false
+
+	var target_anchor := _get_enemy_anchor_for_target(target)
+	if target_anchor:
+		_player_animator.call("face_toward", target_anchor.position.x - _player_sprite_anchor.position.x)
+
+	await _player_animator.call("play_skill_animation", skill_name)
+	_player_sprite_anchor.position = _player_home_position
+
+	if not _is_blocking_visual:
+		_player_animator.call("play_idle")
+	_attack_anim_running = false
+
+	if not _pending_skill_name.is_empty():
+		var queued_skill := _pending_skill_name
+		var queued_target = _pending_target
+		_pending_skill_name = ""
+		_pending_target = null
+		_on_player_skill_animation(queued_skill, queued_target)
+
+
+func _get_enemy_anchor_for_target(target) -> Node2D:
+	var idx := enemies_node.get_children().find(target)
+	if idx >= 0 and idx < _enemy_sprite_anchors.size():
+		return _enemy_sprite_anchors[idx]
+	return null
+
+
+func _on_player_block_animation() -> void:
+	if _player_animator == null:
+		return
+	_is_blocking_visual = true
+	_player_animator.call("play_block_hold")
+
+
+func _on_player_turn_started_visual() -> void:
+	if _player_animator == null:
+		return
+	_is_blocking_visual = false
+	_player_animator.call("clear_block_hold")
+
+
+func _on_player_hp_changed(new_hp: int, _max_hp: int) -> void:
+	if _last_player_hp < 0:
+		_last_player_hp = new_hp
+		return
+	if new_hp < _last_player_hp and new_hp > 0 and _player_animator != null:
+		_player_animator.call("play_hurt_once")
+	_last_player_hp = new_hp
+
+
+func _on_player_died_visual() -> void:
+	if _player_animator != null:
+		_player_animator.call("play_dead_hold_last_frame")
 
 
 func _apply_equipment_bonuses_to_player(player: Node, run_inventory: Node) -> void:

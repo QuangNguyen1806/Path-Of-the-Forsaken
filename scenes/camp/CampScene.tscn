@@ -1,7 +1,7 @@
 [gd_scene format=3 uid="uid://bmlcjo74pheo3"]
 
 [ext_resource type="Script" uid="uid://bxvavildg14w3" path="res://scripts/camp/CampScene.gd" id="1_campscript"]
-[ext_resource type="Texture2D" uid="uid://ucyanp7odi8n" path="res://resources/assets/bg_camp.jpg" id="2_5sspb"]
+[ext_resource type="Texture2D" uid="uid://ucyanp7odi8n" path="res://resources/assets/background/bg_camp.jpg" id="2_5sspb"]
 [ext_resource type="Theme" path="res://resources/ui/game_theme.tres" id="3_theme"]
 
 [node name="CampScene" type="Node"]

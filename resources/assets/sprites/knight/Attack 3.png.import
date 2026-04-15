@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://ucyanp7odi8n"
-path="res://.godot/imported/bg_camp.jpg-b1e7fa0a4fc55d4c0d86a204c734ed98.ctex"
+uid="uid://c1t21lixg13o1"
+path="res://.godot/imported/Attack 3.png-4ee940837f13d2e87db7ce78d14fe70e.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://resources/assets/bg_camp.jpg"
-dest_files=["res://.godot/imported/bg_camp.jpg-b1e7fa0a4fc55d4c0d86a204c734ed98.ctex"]
+source_file="res://resources/assets/sprites/knight/Attack 3.png"
+dest_files=["res://.godot/imported/Attack 3.png-4ee940837f13d2e87db7ce78d14fe70e.ctex"]
 
 [params]
 
