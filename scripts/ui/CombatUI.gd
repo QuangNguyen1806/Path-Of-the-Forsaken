@@ -63,8 +63,11 @@ var pending_skill = null
 var enemy_panel_data: Dictionary = {}
 
 var _drawer_open: bool = false
-var _banner_queue: Array[String] = []
+var _banner_queue: Array[Dictionary] = []
 var _banner_worker_running: bool = false
+var _enemy_turn_context: bool = false
+var _items_popup: PanelContainer
+var _items_list_vbox: VBoxContainer
 
 
 func init(player, combat) -> void:
@@ -114,6 +117,7 @@ func init(player, combat) -> void:
 	skill_drawer.visible = false
 	skill_scroll.custom_minimum_size.y = 0.0
 	target_popup.visible = false
+	_build_items_popup()
 
 	_build_enemy_panels()
 	_refresh_all()
@@ -388,7 +392,109 @@ func _on_block_pressed() -> void:
 
 
 func _on_items_pressed() -> void:
-	_on_action_banner("Items")
+	_show_items_popup()
+
+
+func _build_items_popup() -> void:
+	_items_popup = PanelContainer.new()
+	_items_popup.visible = false
+	_items_popup.layout_mode = 1
+	_items_popup.anchors_preset = Control.PRESET_CENTER
+	_items_popup.anchor_left = 0.5
+	_items_popup.anchor_top = 0.5
+	_items_popup.anchor_right = 0.5
+	_items_popup.anchor_bottom = 0.5
+	_items_popup.offset_left = -260.0
+	_items_popup.offset_top = -170.0
+	_items_popup.offset_right = 260.0
+	_items_popup.offset_bottom = 170.0
+	$Root.add_child(_items_popup)
+
+	var outer := VBoxContainer.new()
+	outer.add_theme_constant_override("separation", 8)
+	_items_popup.add_child(outer)
+
+	var title := Label.new()
+	title.text = "Inventory"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_font_size_override("font_size", 16)
+	outer.add_child(title)
+
+	var scroll := ScrollContainer.new()
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	outer.add_child(scroll)
+
+	_items_list_vbox = VBoxContainer.new()
+	_items_list_vbox.add_theme_constant_override("separation", 4)
+	scroll.add_child(_items_list_vbox)
+
+	var close_btn := Button.new()
+	close_btn.text = "Close"
+	close_btn.pressed.connect(_hide_items_popup)
+	outer.add_child(close_btn)
+
+
+func _show_items_popup() -> void:
+	if _items_popup == null:
+		return
+	_set_action_bar_disabled(true)
+	target_popup.visible = false
+	if skill_drawer.visible or _drawer_open:
+		_drawer_open = false
+		skill_scroll.custom_minimum_size.y = 0.0
+		skill_drawer.visible = false
+	for child in _items_list_vbox.get_children():
+		child.queue_free()
+
+	var run_inventory: Node = get_node_or_null("/root/RunInventory")
+	if run_inventory == null:
+		var missing := Label.new()
+		missing.text = "Inventory unavailable."
+		_items_list_vbox.add_child(missing)
+		_items_popup.visible = true
+		return
+
+	var rows: Array[Dictionary] = run_inventory.call("get_inventory_view")
+	var any_items := false
+	for row in rows:
+		var item_id: String = String(row.get("item_id", ""))
+		var qty: int = int(row.get("qty", 1))
+		var item: ItemData = run_inventory.call("get_item", item_id)
+		var is_consumable: bool = item != null and item.tags.has("food")
+		if not is_consumable:
+			continue
+		var item_name: String = String(row.get("name", item_id))
+		_items_list_vbox.add_child(_build_item_popup_row(item_name, qty))
+		any_items = true
+
+	if not any_items:
+		var empty := Label.new()
+		empty.text = "No consumables."
+		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_items_list_vbox.add_child(empty)
+
+	_items_popup.visible = true
+
+
+func _build_item_popup_row(item_name: String, qty: int) -> Control:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+
+	var lbl := Label.new()
+	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl.text = "%s (x%d)" % [item_name, qty]
+	lbl.clip_text = true
+	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	row.add_child(lbl)
+	return row
+
+
+func _hide_items_popup() -> void:
+	if _items_popup == null:
+		return
+	_items_popup.visible = false
+	if combat_ref and int(combat_ref.get("state")) == 0:
+		_set_action_bar_disabled(false)
 
 
 func _show_target_popup() -> void:
@@ -426,9 +532,11 @@ func _on_target_back_pressed() -> void:
 
 
 func _on_player_turn() -> void:
+	_enemy_turn_context = false
 	_set_action_bar_disabled(false)
 	_update_turn_label()
 	target_popup.visible = false
+	_hide_items_popup()
 	pending_skill = null
 	if _drawer_open:
 		_drawer_open = false
@@ -437,9 +545,11 @@ func _on_player_turn() -> void:
 
 
 func _on_enemy_turn() -> void:
+	_enemy_turn_context = true
 	_update_turn_label()
 	_set_action_bar_disabled(true)
 	target_popup.visible = false
+	_hide_items_popup()
 	if skill_drawer.visible or _drawer_open:
 		_drawer_open = false
 		skill_scroll.custom_minimum_size.y = 0.0
@@ -464,7 +574,10 @@ func _set_action_bar_disabled(val: bool) -> void:
 
 
 func _on_action_banner(text: String) -> void:
-	_banner_queue.append(text)
+	_banner_queue.append({
+		"text": text,
+		"from_enemy": _enemy_turn_context,
+	})
 	if not _banner_worker_running:
 		_banner_worker_running = true
 		_run_banner_queue()
@@ -472,12 +585,14 @@ func _on_action_banner(text: String) -> void:
 
 func _run_banner_queue() -> void:
 	while _banner_queue.size() > 0:
-		var t: String = _banner_queue.pop_front()
-		await _play_action_banner(t)
+		var payload: Dictionary = _banner_queue.pop_front()
+		var t: String = String(payload.get("text", ""))
+		var from_enemy: bool = bool(payload.get("from_enemy", false))
+		await _play_action_banner(t, from_enemy)
 	_banner_worker_running = false
 
 
-func _play_action_banner(text: String) -> void:
+func _play_action_banner(text: String, from_enemy: bool) -> void:
 	var vw: float = get_viewport().get_visible_rect().size.x
 	banner_label.text = text
 
@@ -499,7 +614,9 @@ func _play_action_banner(text: String) -> void:
 	slide_panel.offset_right = 0.0
 	slide_panel.offset_bottom = 0.0
 	slide_panel.size = Vector2(vw, ph)
-	slide_panel.position = Vector2(-vw, 0.0)
+	var enter_x: float = vw if from_enemy else -vw
+	var exit_x: float = -vw - 24.0 if from_enemy else vw + 24.0
+	slide_panel.position = Vector2(enter_x, 0.0)
 
 	var tw_in := create_tween()
 	tw_in.tween_property(slide_panel, "position:x", 0.0, BANNER_PHASE_IN_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
@@ -508,7 +625,6 @@ func _play_action_banner(text: String) -> void:
 	await get_tree().create_timer(BANNER_HOLD_CENTER_SEC).timeout
 
 	var tw_out := create_tween()
-	var exit_x: float = vw + 24.0
 	tw_out.tween_property(slide_panel, "position:x", exit_x, BANNER_PHASE_OUT_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	await tw_out.finished
 

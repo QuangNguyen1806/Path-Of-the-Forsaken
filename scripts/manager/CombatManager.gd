@@ -10,6 +10,8 @@ signal entities_updated
 signal player_skill_animation(skill_name: String, target)
 signal player_block_animation
 
+const PLAYER_ATTACK_VISUAL_LEAD_SEC := 0.85
+
 enum State { AWAITING_PLAYER, PROCESSING, ENEMY_TURN, WIN, LOSE }
 
 var state: State = State.AWAITING_PLAYER
@@ -55,6 +57,7 @@ func player_execute_skill(skill, target) -> void:
 	log_message.emit("You use %s on %s → %d damage!" % [skill.skill_name, target.entity_name, total_dmg])
 	action_banner.emit(skill.skill_name)
 	player_skill_animation.emit(skill.skill_name, target)
+	await get_tree().create_timer(PLAYER_ATTACK_VISUAL_LEAD_SEC).timeout
 	_try_apply_effect(skill, target)
 	entities_updated.emit()
 

@@ -1,6 +1,7 @@
 extends Node
 
 const DEBUG_SCENES := false
+const DEBUG_ANIM := true
 
 const BG_TEXTURE_PATHS: PackedStringArray = [
 	"res://resources/assets/background/bg_combat_1.png",
@@ -23,9 +24,11 @@ const BG_TEXTURE_PATHS: PackedStringArray = [
 @export var design_ref_min_size: float = 720.0
 @export var sprite_scale_min: float = 1.0
 @export var sprite_scale_max: float = 3.5
-@export var battle_y_offset_px: float = 88.0
+@export var battle_y_offset_px: float = 84.0
 @export var player_scale_multiplier: float = 1.5
 @export var enemy_scale_multiplier: float = 1.5
+@export var player_attack_offset_px: float = 78.0
+@export var player_attack_move_sec: float = 0.14
 
 var _player_sprite_anchor: Node2D
 var _enemy_sprite_anchors: Array[Node2D] = []
@@ -36,6 +39,9 @@ var _attack_anim_running: bool = false
 var _pending_skill_name: String = ""
 var _pending_target
 var _is_blocking_visual: bool = false
+var _pending_turn_start_clear: bool = false
+var _block_waiting_for_enemy_round: bool = false
+var _enemy_round_seen_since_block: bool = false
 
 
 func _ready() -> void:
@@ -129,6 +135,7 @@ func _ready() -> void:
 	combat_manager.connect("player_skill_animation", _on_player_skill_animation)
 	combat_manager.connect("player_block_animation", _on_player_block_animation)
 	combat_manager.connect("player_turn_started", _on_player_turn_started_visual)
+	combat_manager.connect("enemy_turn_started", _on_enemy_turn_started_visual)
 	player_node.hp_changed.connect(_on_player_hp_changed)
 	player_node.entity_died.connect(_on_player_died_visual)
 	_last_player_hp = player_node.current_hp
@@ -279,9 +286,11 @@ func _on_restart_pressed() -> void:
 
 
 func _on_player_skill_animation(skill_name: String, target) -> void:
+	_anim_log("signal player_skill_animation(%s) attack_running=%s" % [skill_name, _attack_anim_running])
 	if _attack_anim_running:
 		_pending_skill_name = skill_name
 		_pending_target = target
+		_anim_log("queued at combat scene -> %s" % skill_name)
 		return
 	_run_player_skill_animation(skill_name, target)
 
@@ -291,19 +300,32 @@ func _run_player_skill_animation(skill_name: String, target) -> void:
 		return
 	if _player_animator.get("animation") == "dead":
 		return
+	_anim_log("run player skill anim -> %s" % skill_name)
 	_attack_anim_running = true
 	_is_blocking_visual = false
 
 	var target_anchor := _get_enemy_anchor_for_target(target)
 	if target_anchor:
 		_player_animator.call("face_toward", target_anchor.position.x - _player_sprite_anchor.position.x)
+		var attack_pos := target_anchor.position + Vector2(-player_attack_offset_px, 0.0)
+		var tw_in := create_tween()
+		tw_in.tween_property(_player_sprite_anchor, "position", attack_pos, player_attack_move_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		await tw_in.finished
 
 	await _player_animator.call("play_skill_animation", skill_name)
-	_player_sprite_anchor.position = _player_home_position
+	var tw_out := create_tween()
+	tw_out.tween_property(_player_sprite_anchor, "position", _player_home_position, player_attack_move_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	await tw_out.finished
 
 	if not _is_blocking_visual:
 		_player_animator.call("play_idle")
 	_attack_anim_running = false
+	_anim_log("skill anim completed -> %s" % skill_name)
+	if _pending_turn_start_clear:
+		_anim_log("processing deferred player_turn_started clear")
+		_pending_turn_start_clear = false
+		_is_blocking_visual = false
+		_player_animator.call("clear_block_hold")
 
 	if not _pending_skill_name.is_empty():
 		var queued_skill := _pending_skill_name
@@ -323,15 +345,34 @@ func _get_enemy_anchor_for_target(target) -> Node2D:
 func _on_player_block_animation() -> void:
 	if _player_animator == null:
 		return
+	_anim_log("signal player_block_animation")
 	_is_blocking_visual = true
+	_block_waiting_for_enemy_round = true
+	_enemy_round_seen_since_block = false
 	_player_animator.call("play_block_hold")
 
 
 func _on_player_turn_started_visual() -> void:
 	if _player_animator == null:
 		return
+	if _attack_anim_running:
+		_pending_turn_start_clear = true
+		_anim_log("signal player_turn_started deferred (attack running)")
+		return
+	if _is_blocking_visual and _block_waiting_for_enemy_round and not _enemy_round_seen_since_block:
+		_anim_log("player_turn_started received before enemy round completed; keep block hold")
+		return
+	_anim_log("signal player_turn_started -> clear block hold")
 	_is_blocking_visual = false
+	_block_waiting_for_enemy_round = false
+	_enemy_round_seen_since_block = false
 	_player_animator.call("clear_block_hold")
+
+
+func _on_enemy_turn_started_visual() -> void:
+	if _block_waiting_for_enemy_round:
+		_enemy_round_seen_since_block = true
+		_anim_log("enemy round seen while blocking")
 
 
 func _on_player_hp_changed(new_hp: int, _max_hp: int) -> void:
@@ -339,12 +380,14 @@ func _on_player_hp_changed(new_hp: int, _max_hp: int) -> void:
 		_last_player_hp = new_hp
 		return
 	if new_hp < _last_player_hp and new_hp > 0 and _player_animator != null:
+		_anim_log("hp drop %d -> %d : play hurt" % [_last_player_hp, new_hp])
 		_player_animator.call("play_hurt_once")
 	_last_player_hp = new_hp
 
 
 func _on_player_died_visual() -> void:
 	if _player_animator != null:
+		_anim_log("player_died -> play dead")
 		_player_animator.call("play_dead_hold_last_frame")
 
 
@@ -368,3 +411,8 @@ func _apply_equipment_bonuses_to_player(player: Node, run_inventory: Node) -> vo
 	)
 	player.current_hp = mini(player.current_hp, player.stats.get_max_hp())
 	player.hp_changed.emit(player.current_hp, player.stats.get_max_hp())
+
+
+func _anim_log(msg: String) -> void:
+	if DEBUG_ANIM:
+		print("[CombatAnim] ", msg)
