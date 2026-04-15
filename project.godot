@@ -8,12 +8,29 @@
 
 config_version=5
 
+[display]
+
+window/size/viewport_width=1280
+window/size/viewport_height=720
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+
+[gui]
+
+theme/custom="res://resources/ui/game_theme.tres"
+
 [application]
 
 config/name="Path of the Forsaken"
 run/main_scene="res://scenes/combat/CombatScene.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"
+
+[autoload]
+
+EncounterManager="*uid://6l4yh0pooavl"
+Enemies="*uid://blbaa1clk7u1k"
+Combat="*uid://bgsnefupgxpyx"
 
 [physics]
 

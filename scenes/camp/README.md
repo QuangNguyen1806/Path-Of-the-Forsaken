@@ -11,12 +11,12 @@ CampScene        (Node2D)      <- attach scripts/camp/CampScene.gd
 │     Set Texture to your bg_camp.png directly in the Inspector
 ├── SpriteLayer  (Node2D)      <- leave empty; sleeping knight spawns here at runtime
 └── UI           (CanvasLayer)
-    ├── StatsPanel   (Panel)
-    │   ├── EncounterLabel (Label)
-    │   ├── HPLabel        (Label)
-    │   └── GoldLabel      (Label)
-    ├── ReadyButton  (Button)  <- "Ready for Battle"
-    └── RestButton   (Button)  <- "Rest (heal 30%)"
+	├── StatsPanel   (Panel)
+	│   ├── EncounterLabel (Label)
+	│   ├── HPLabel        (Label)
+	│   └── GoldLabel      (Label)
+	├── ReadyButton  (Button)  <- "Ready for Battle"
+	└── RestButton   (Button)  <- "Rest (heal 30%)"
 ```
 
 ## Steps

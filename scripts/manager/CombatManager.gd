@@ -5,6 +5,7 @@ signal player_turn_started
 signal enemy_turn_started
 signal combat_ended(player_won: bool)
 signal log_message(text: String)
+signal action_banner(text: String)
 signal entities_updated
 
 enum State { AWAITING_PLAYER, PROCESSING, ENEMY_TURN, WIN, LOSE }
@@ -50,6 +51,7 @@ func player_execute_skill(skill, target) -> void:
 		total_dmg += dealt
 
 	log_message.emit("You use %s on %s → %d damage!" % [skill.skill_name, target.entity_name, total_dmg])
+	action_banner.emit(skill.skill_name)
 	_try_apply_effect(skill, target)
 	entities_updated.emit()
 
@@ -62,6 +64,7 @@ func player_use_focus() -> void:
 		return
 	player.gain_stamina()
 	log_message.emit("You focus... (+1 Stamina)")
+	action_banner.emit("Focus")
 	entities_updated.emit()
 	_begin_enemy_turn()
 
@@ -70,6 +73,7 @@ func player_use_block() -> void:
 		return
 	player_blocking = true
 	log_message.emit("You raise your shield! (50% damage reduction this turn)")
+	action_banner.emit("Block")
 	entities_updated.emit()
 	_begin_enemy_turn()
 
@@ -135,6 +139,7 @@ func _begin_enemy_turn() -> void:
 			log_message.emit("%s uses %s → %d damage! (Blocked!)" % [enemy.entity_name, skill.skill_name, dealt])
 		else:
 			log_message.emit("%s uses %s → %d damage!" % [enemy.entity_name, skill.skill_name, dealt])
+		action_banner.emit(skill.skill_name)
 
 		_try_apply_effect(skill, player)
 		entities_updated.emit()

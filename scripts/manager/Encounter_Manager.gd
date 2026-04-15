@@ -2,12 +2,12 @@
 # Register in Project > Project Settings > AutoLoad:
 #   Path : res://scripts/manager/EncounterManager.gd
 #   Name : EncounterManager
-class_name EncounterManager
+class_name Encounter_Manager
 extends Node
 
 const TOTAL_ENCOUNTERS: int = 7
 
-const XP_TO_LEVEL: Array = [0, 0, 20, 55, 110, 185, 280, 395, 530, 685, 860]
+const XP_TO_LEVEL: Array = [0, 0, 7, 15, 25, 35, 50, 70, 90, 120, 150]
 
 # ── Persistent run state ───────────────────────────────────────────────────────
 var current_encounter: int = 0
