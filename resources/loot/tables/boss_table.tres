@@ -1,0 +1,34 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/LootTableData.gd" id="1_loot"]
+
+[resource]
+script = ExtResource("1_loot")
+drop_chance = 1.0
+max_rolls = 2
+entries = [{
+"item_id": "gemstone_tuning_fork",
+"weight": 34,
+"min_qty": 1,
+"max_qty": 1
+}, {
+"item_id": "red_dragon_hide_boots",
+"weight": 20,
+"min_qty": 1,
+"max_qty": 1
+}, {
+"item_id": "pyrrhite_greaves",
+"weight": 20,
+"min_qty": 1,
+"max_qty": 1
+}, {
+"item_id": "dragon_hide",
+"weight": 18,
+"min_qty": 2,
+"max_qty": 3
+}, {
+"item_id": "pyrrhite_shard",
+"weight": 8,
+"min_qty": 2,
+"max_qty": 3
+}]

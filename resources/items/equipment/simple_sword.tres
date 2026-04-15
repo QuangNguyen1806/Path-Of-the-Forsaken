@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "simple_sword"
+display_name = "Simple Sword"
+description = "A balanced iron blade good enough for most road fights."
+item_kind = 0
+equip_slot = 5
+rarity = 0
+str_bonus = 1
+base_damage_bonus = 1
+tags = PackedStringArray("starter", "weapon")

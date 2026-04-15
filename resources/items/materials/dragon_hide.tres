@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "dragon_hide"
+display_name = "Dragon Hide"
+description = "Rare red scale-hide used for elite boots and bindings."
+item_kind = 1
+equip_slot = 0
+rarity = 2
+tags = PackedStringArray("material", "crafting", "dragon")

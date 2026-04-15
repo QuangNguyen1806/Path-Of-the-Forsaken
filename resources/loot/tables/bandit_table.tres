@@ -1,0 +1,29 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/LootTableData.gd" id="1_loot"]
+
+[resource]
+script = ExtResource("1_loot")
+drop_chance = 0.82
+max_rolls = 1
+entries = [{
+"item_id": "bandit_tunic",
+"weight": 24,
+"min_qty": 1,
+"max_qty": 1
+}, {
+"item_id": "bandit_dagger",
+"weight": 28,
+"min_qty": 1,
+"max_qty": 1
+}, {
+"item_id": "worn_boots",
+"weight": 16,
+"min_qty": 1,
+"max_qty": 1
+}, {
+"item_id": "bandit_cloth",
+"weight": 32,
+"min_qty": 2,
+"max_qty": 3
+}]

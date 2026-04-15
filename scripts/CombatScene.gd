@@ -36,6 +36,7 @@ func _ready() -> void:
 	_pick_background()
 
 	var em: Node = get_node_or_null("/root/EncounterManager")
+	var run_inventory: Node = get_node_or_null("/root/RunInventory")
 
 	var player_stats := CharacterStats.new()
 	player_stats.max_hp = 65
@@ -52,6 +53,8 @@ func _ready() -> void:
 	else:
 		player_node.level = 5
 		player_node.call("setup")
+
+	_apply_equipment_bonuses_to_player(player_node, run_inventory)
 
 	var char_sprite_script: Script = load("res://scripts/ui/CharacterSprite.gd") as Script
 	if char_sprite_script:
@@ -85,6 +88,7 @@ func _ready() -> void:
 		enemy.stats = stats
 		enemy.xp_reward = template.get("xp", 10)
 		enemy.gold_reward = template.get("gold", 5)
+		enemy.loot_table = LootRegistry.get_loot_table(template)
 
 		var e_skills: Array[SkillData] = []
 		for path in template["skills"]:
@@ -161,8 +165,19 @@ func _log(msg: String) -> void:
 
 func _on_combat_ended(player_won: bool) -> void:
 	var em: Node = get_node_or_null("/root/EncounterManager")
+	var run_inventory: Node = get_node_or_null("/root/RunInventory")
 
 	if player_won:
+		var rolled_drops: Array[Dictionary] = []
+		for enemy in enemies_node.get_children():
+			if enemy.loot_table == null:
+				continue
+			var drops: Array[Dictionary] = enemy.loot_table.roll_drops()
+			for entry in drops:
+				rolled_drops.append(entry)
+		if run_inventory and not rolled_drops.is_empty():
+			run_inventory.call("apply_loot", rolled_drops)
+
 		if em:
 			for enemy in enemies_node.get_children():
 				player_node.gold += enemy.gold_reward
@@ -238,3 +253,25 @@ func _on_restart_pressed() -> void:
 		em.start_run()
 	else:
 		get_tree().reload_current_scene()
+
+
+func _apply_equipment_bonuses_to_player(player: Node, run_inventory: Node) -> void:
+	if run_inventory == null or player == null or player.stats == null:
+		return
+	var bonuses: Dictionary = run_inventory.call("get_total_bonuses")
+	player.stats.str_stat += int(bonuses.get("str_bonus", 0))
+	player.stats.con += int(bonuses.get("con_bonus", 0))
+	player.stats.max_hp += int(bonuses.get("max_hp_bonus", 0))
+	player.stats.base_damage += int(bonuses.get("base_damage_bonus", 0))
+	player.stats.block_chance = clampf(
+		player.stats.block_chance + float(bonuses.get("block_chance_bonus", 0.0)),
+		0.0,
+		0.95
+	)
+	player.stats.block_damage_reduction = clampf(
+		player.stats.block_damage_reduction + float(bonuses.get("block_reduction_bonus", 0.0)),
+		0.0,
+		0.95
+	)
+	player.current_hp = mini(player.current_hp, player.stats.get_max_hp())
+	player.hp_changed.emit(player.current_hp, player.stats.get_max_hp())

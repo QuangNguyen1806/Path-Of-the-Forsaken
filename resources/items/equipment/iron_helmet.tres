@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "iron_helmet"
+display_name = "Iron Helmet"
+description = "Forged with a narrow visor and heavy brow guard."
+item_kind = 0
+equip_slot = 1
+rarity = 1
+con_bonus = 2
+max_hp_bonus = 10
+tags = PackedStringArray("iron", "helmet")

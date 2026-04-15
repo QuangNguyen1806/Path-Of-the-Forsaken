@@ -41,6 +41,9 @@ func start_run() -> void:
 	player_con        = 0
 	player_power      = 0
 	unspent_points    = 0
+	var run_inventory: Node = get_node_or_null("/root/RunInventory")
+	if run_inventory:
+		run_inventory.call("clear_for_new_run")
 	print("[EncounterManager] Run state reset complete → going to combat")
 	_go_to_combat()
 
@@ -127,9 +130,6 @@ func save_player_state(player) -> void:
 	player_gold     = player.gold
 	player_xp       = player.get("xp") if player.get("xp") != null else player_xp
 	player_level    = player.level
-	if player.stats:
-		player_con   = player.stats.con
-		player_power = player.stats.str_stat
 	print("[EncounterManager] Saved → hp=", player_hp_carry, " gold=", player_gold,
 		" xp=", player_xp, " level=", player_level,
 		" con=", player_con, " power=", player_power)

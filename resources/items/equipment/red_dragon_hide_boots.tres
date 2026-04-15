@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "red_dragon_hide_boots"
+display_name = "Red Dragon Hide Boots"
+description = "Scaled boots lined with ember-hide from cult rituals."
+item_kind = 0
+equip_slot = 4
+rarity = 2
+str_bonus = 1
+con_bonus = 2
+tags = PackedStringArray("dragon", "boots")

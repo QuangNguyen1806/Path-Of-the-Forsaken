@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "gemstone_tuning_fork"
+display_name = "Gemstone Tuning Fork"
+description = "A resonant relic that redirects force through crystal harmonics."
+item_kind = 0
+equip_slot = 6
+rarity = 3
+str_bonus = 3
+con_bonus = 2
+block_reduction_bonus = 0.05
+tags = PackedStringArray("relic", "charm")

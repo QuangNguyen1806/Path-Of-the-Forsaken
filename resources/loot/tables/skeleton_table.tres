@@ -1,0 +1,24 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/LootTableData.gd" id="1_loot"]
+
+[resource]
+script = ExtResource("1_loot")
+drop_chance = 0.72
+max_rolls = 1
+entries = [{
+"item_id": "iron_fragment",
+"weight": 58,
+"min_qty": 1,
+"max_qty": 2
+}, {
+"item_id": "iron_helmet",
+"weight": 20,
+"min_qty": 1,
+"max_qty": 1
+}, {
+"item_id": "iron_leggings",
+"weight": 22,
+"min_qty": 1,
+"max_qty": 1
+}]

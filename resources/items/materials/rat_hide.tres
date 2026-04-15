@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "rat_hide"
+display_name = "Rat Hide"
+description = "Thin pelt scraps suitable for low-tier stitching."
+item_kind = 1
+equip_slot = 0
+rarity = 0
+tags = PackedStringArray("material", "crafting", "beast")

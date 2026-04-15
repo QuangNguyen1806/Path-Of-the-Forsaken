@@ -4,6 +4,7 @@ extends BattleEntity
 @export var skills: Array[SkillData] = []
 @export var xp_reward: int = 10
 @export var gold_reward: int = 5
+@export var loot_table: LootTableData
 
 func setup() -> void:
 	super()

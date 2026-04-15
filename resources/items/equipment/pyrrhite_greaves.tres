@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "pyrrhite_greaves"
+display_name = "Pyrrhite Greaves"
+description = "Heat-tempered leg armor forged from pyrrhite veins."
+item_kind = 0
+equip_slot = 3
+rarity = 2
+con_bonus = 3
+max_hp_bonus = 14
+tags = PackedStringArray("pyrrhite", "leggings")

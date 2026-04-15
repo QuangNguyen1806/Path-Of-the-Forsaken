@@ -65,7 +65,7 @@ theme_override_constants/separation = 10
 [node name="StashColumn" type="PanelContainer" parent="UI/Root/MainChrome/MainHBox"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 0.9
+size_flags_stretch_ratio = 1.0
 
 [node name="SV1" type="VBoxContainer" parent="UI/Root/MainChrome/MainHBox/StashColumn"]
 layout_mode = 2
@@ -79,22 +79,26 @@ text = "Next: Encounter 1 / 7"
 [node name="StashTitle" type="Label" parent="UI/Root/MainChrome/MainHBox/StashColumn/SV1"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 16
-text = "Stash"
+text = "Crafting"
+
+[node name="StashSearch" type="LineEdit" parent="UI/Root/MainChrome/MainHBox/StashColumn/SV1"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+placeholder_text = "Search..."
 
 [node name="StashScroll" type="ScrollContainer" parent="UI/Root/MainChrome/MainHBox/StashColumn/SV1"]
 layout_mode = 2
 size_flags_vertical = 3
 
-[node name="StashPlaceholder" type="Label" parent="UI/Root/MainChrome/MainHBox/StashColumn/SV1/StashScroll"]
+[node name="CraftList" type="VBoxContainer" parent="UI/Root/MainChrome/MainHBox/StashColumn/SV1/StashScroll"]
 layout_mode = 2
-theme_override_colors/font_color = Color(0.65, 0.65, 0.65, 1)
-theme_override_font_sizes/font_size = 13
-text = "Equipment / items will go here (placeholder)."
+size_flags_horizontal = 3
+theme_override_constants/separation = 4
 
 [node name="InventoryColumn" type="PanelContainer" parent="UI/Root/MainChrome/MainHBox"]
 layout_mode = 2
 size_flags_horizontal = 3
-size_flags_stretch_ratio = 1.1
+size_flags_stretch_ratio = 1.35
 
 [node name="IV1" type="VBoxContainer" parent="UI/Root/MainChrome/MainHBox/InventoryColumn"]
 layout_mode = 2
@@ -105,6 +109,11 @@ layout_mode = 2
 theme_override_font_sizes/font_size = 16
 text = "Inventory"
 
+[node name="InvSearch" type="LineEdit" parent="UI/Root/MainChrome/MainHBox/InventoryColumn/IV1"]
+custom_minimum_size = Vector2(0, 28)
+layout_mode = 2
+placeholder_text = "Search..."
+
 [node name="InvScroll" type="ScrollContainer" parent="UI/Root/MainChrome/MainHBox/InventoryColumn/IV1"]
 layout_mode = 2
 size_flags_vertical = 3
@@ -114,10 +123,21 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="RightColumn" type="VBoxContainer" parent="UI/Root/MainChrome/MainHBox"]
-custom_minimum_size = Vector2(260, 0)
+[node name="InspectPanel" type="PanelContainer" parent="UI/Root/MainChrome/MainHBox/InventoryColumn/IV1"]
+custom_minimum_size = Vector2(0, 120)
 layout_mode = 2
-size_flags_horizontal = 0
+
+[node name="InspectLabel" type="Label" parent="UI/Root/MainChrome/MainHBox/InventoryColumn/IV1/InspectPanel"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "Not Inspecting Anything..."
+vertical_alignment = 1
+
+[node name="RightColumn" type="VBoxContainer" parent="UI/Root/MainChrome/MainHBox"]
+custom_minimum_size = Vector2(280, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.0
 theme_override_constants/separation = 8
 
 [node name="EquipmentPanel" type="PanelContainer" parent="UI/Root/MainChrome/MainHBox/RightColumn"]
@@ -136,8 +156,8 @@ text = "Equipment"
 
 [node name="EquipGrid" type="GridContainer" parent="UI/Root/MainChrome/MainHBox/RightColumn/EquipmentPanel/EV1"]
 layout_mode = 2
-theme_override_constants/h_separation = 6
-theme_override_constants/v_separation = 6
+theme_override_constants/h_separation = 8
+theme_override_constants/v_separation = 8
 columns = 4
 
 [node name="StatsPanel" type="PanelContainer" parent="UI/Root/MainChrome/MainHBox/RightColumn"]

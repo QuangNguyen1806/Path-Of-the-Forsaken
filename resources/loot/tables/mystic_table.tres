@@ -1,0 +1,29 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/LootTableData.gd" id="1_loot"]
+
+[resource]
+script = ExtResource("1_loot")
+drop_chance = 0.84
+max_rolls = 1
+entries = [{
+"item_id": "slime_earring",
+"weight": 24,
+"min_qty": 1,
+"max_qty": 1
+}, {
+"item_id": "fey_quiver",
+"weight": 22,
+"min_qty": 1,
+"max_qty": 1
+}, {
+"item_id": "pyrrhite_shard",
+"weight": 34,
+"min_qty": 1,
+"max_qty": 2
+}, {
+"item_id": "bandit_cloth",
+"weight": 20,
+"min_qty": 2,
+"max_qty": 3
+}]

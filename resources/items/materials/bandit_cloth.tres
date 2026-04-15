@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "bandit_cloth"
+display_name = "Bandit Cloth"
+description = "Heavy cloth strips that can be patched into light armor."
+item_kind = 1
+equip_slot = 0
+rarity = 0
+tags = PackedStringArray("material", "crafting", "bandit")

@@ -1,14 +1,33 @@
-# CampScene — between encounters. GUI placeholders for stash/inventory/equipment.
+# CampScene — between encounters. Drives run inventory, crafting, and equipment UI.
 extends Node
 
 const DEBUG_SCENES := false
 const CAMP_AUTO_HEAL_PERCENT := 0.15
 const REST_HEAL_PERCENT := 0.15
 const COMBAT_MAX_ENERGY := 6
-const INV_PLACEHOLDERS: PackedStringArray = [
-	"Simple Sword", "Simple Bow", "Simple Dagger", "Simple Tome",
-	"Simple Gauntlets",
+
+const SLOT_ORDER: PackedStringArray = [
+	"helmet", "chestpiece", "leggings", "boots",
+	"weapon", "charm_1", "charm_2", "charm_3",
 ]
+
+const SLOT_LABELS := {
+	"helmet": "Helmet",
+	"chestpiece": "Chest",
+	"leggings": "Legs",
+	"boots": "Boots",
+	"weapon": "Weapon",
+	"charm_1": "Charm 1",
+	"charm_2": "Charm 2",
+	"charm_3": "Charm 3",
+}
+
+const RARITY_COLORS := {
+	0: Color8(154, 144, 128),
+	1: Color8(106, 170, 68),
+	2: Color8(68, 153, 238),
+	3: Color8(204, 102, 255),
+}
 
 @export_group("Layout (fractions of viewport)")
 @export var knight_x_fraction: float = 400.0 / 1280.0
@@ -19,8 +38,12 @@ const INV_PLACEHOLDERS: PackedStringArray = [
 @export var sprite_scale_max: float = 3.5
 
 @onready var encounter_label: Label = $UI/Root/MainChrome/MainHBox/StashColumn/SV1/EncounterLabel
-@onready var equip_grid: GridContainer = $UI/Root/MainChrome/MainHBox/RightColumn/EquipmentPanel/EV1/EquipGrid
+@onready var stash_search: LineEdit = $UI/Root/MainChrome/MainHBox/StashColumn/SV1/StashSearch
+@onready var craft_list: VBoxContainer = $UI/Root/MainChrome/MainHBox/StashColumn/SV1/StashScroll/CraftList
+@onready var inv_search: LineEdit = $UI/Root/MainChrome/MainHBox/InventoryColumn/IV1/InvSearch
 @onready var inv_list: VBoxContainer = $UI/Root/MainChrome/MainHBox/InventoryColumn/IV1/InvScroll/InvList
+@onready var inspect_label: Label = $UI/Root/MainChrome/MainHBox/InventoryColumn/IV1/InspectPanel/InspectLabel
+@onready var equip_grid: GridContainer = $UI/Root/MainChrome/MainHBox/RightColumn/EquipmentPanel/EV1/EquipGrid
 @onready var line_hp: Label = $UI/Root/MainChrome/MainHBox/RightColumn/StatsPanel/StatsVBox/StatsBody/LineHP
 @onready var line_energy: Label = $UI/Root/MainChrome/MainHBox/RightColumn/StatsPanel/StatsVBox/StatsBody/LineEnergy
 @onready var line_level: Label = $UI/Root/MainChrome/MainHBox/RightColumn/StatsPanel/StatsVBox/StatsBody/LineLevel
@@ -48,8 +71,10 @@ const INV_PLACEHOLDERS: PackedStringArray = [
 @onready var invest_confirm_btn: Button = $UI/Root/InvestPanel/IV/ConfirmButton
 
 var _em: Node
+var _run_inventory: Node
 var _rested: bool = false
 var _knight_anchor: Node2D
+var _selected_item_id: String = ""
 
 
 func _ready() -> void:
@@ -58,9 +83,13 @@ func _ready() -> void:
 	get_viewport().size_changed.connect(_on_viewport_resized)
 
 	_em = get_node_or_null("/root/EncounterManager")
+	_run_inventory = get_node_or_null("/root/RunInventory")
 
-	_populate_inv_placeholders()
 	_populate_equipment_slots()
+	_connect_inventory_signals()
+
+	stash_search.text_changed.connect(_on_search_changed)
+	inv_search.text_changed.connect(_on_search_changed)
 
 	var max_hp := _get_effective_max_hp()
 	var healed_amount: int = 0
@@ -71,7 +100,7 @@ func _ready() -> void:
 		if healed_amount > 0:
 			_em.player_hp_carry = hp_now + healed_amount
 
-	_refresh_labels()
+	_refresh_all_panels()
 
 	heal_popup.visible = false
 	if healed_amount > 0:
@@ -102,6 +131,15 @@ func _ready() -> void:
 	invest_dim.gui_input.connect(_on_invest_dim_input)
 
 
+func _connect_inventory_signals() -> void:
+	if _run_inventory == null:
+		return
+	_run_inventory.connect("inventory_changed", _refresh_all_panels)
+	_run_inventory.connect("materials_changed", _refresh_all_panels)
+	_run_inventory.connect("equipment_changed", _refresh_all_panels)
+	_run_inventory.connect("loot_received", _on_loot_received)
+
+
 func _on_viewport_resized() -> void:
 	_layout_stage()
 
@@ -118,28 +156,49 @@ func _layout_stage() -> void:
 		_knight_anchor.scale = Vector2(scale_f, scale_f)
 
 
-func _populate_inv_placeholders() -> void:
-	for s in INV_PLACEHOLDERS:
-		var lbl := Label.new()
-		lbl.text = "• %s  (placeholder)" % s
-		lbl.add_theme_font_size_override("font_size", 13)
-		inv_list.add_child(lbl)
-
-
 func _populate_equipment_slots() -> void:
-	for i in 8:
+	for child in equip_grid.get_children():
+		child.queue_free()
+
+	for slot_key in SLOT_ORDER:
 		var b := Button.new()
-		b.text = "—"
-		b.custom_minimum_size = Vector2(44, 44)
-		b.disabled = true
-		b.tooltip_text = "Equipment slot (placeholder)"
+		b.custom_minimum_size = Vector2(120, 48)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.clip_text = true
+		b.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		b.set_meta("slot_key", slot_key)
+		b.pressed.connect(func():
+			_on_equip_slot_pressed(slot_key)
+		)
 		equip_grid.add_child(b)
+
+	_refresh_equipment_slots()
+
+
+func _refresh_all_panels() -> void:
+	_refresh_labels()
+	_refresh_inventory_list()
+	_refresh_craft_list()
+	_refresh_equipment_slots()
+	_refresh_inspect_panel()
+
+
+func _get_equipment_bonuses() -> Dictionary:
+	if _run_inventory:
+		return _run_inventory.call("get_total_bonuses")
+	return {
+		"str_bonus": 0,
+		"con_bonus": 0,
+		"max_hp_bonus": 0,
+	}
 
 
 func _get_effective_max_hp() -> int:
 	var base: int = 65
-	if _em:
-		base += _em.player_con * 5
+	var con: int = _em.player_con if _em else 0
+	var bonuses := _get_equipment_bonuses()
+	base += (con + int(bonuses.get("con_bonus", 0))) * 5
+	base += int(bonuses.get("max_hp_bonus", 0))
 	return base
 
 
@@ -155,6 +214,10 @@ func _refresh_labels() -> void:
 		invest_btn.disabled = true
 		return
 
+	var bonuses := _get_equipment_bonuses()
+	var total_str: int = _em.player_power + int(bonuses.get("str_bonus", 0))
+	var total_con: int = _em.player_con + int(bonuses.get("con_bonus", 0))
+
 	var max_hp := _get_effective_max_hp()
 	var hp_now: int = _em.player_hp_carry if _em.player_hp_carry >= 0 else max_hp
 	encounter_label.text = "Next: %s" % _em.get_encounter_label()
@@ -166,12 +229,282 @@ func _refresh_labels() -> void:
 	var xp_note: String = "%d XP to next" % xp_next if xp_next > 0 else "MAX"
 	line_level.text = "Level: %d  (%s)  Gold: %d" % [_em.player_level, xp_note, _em.player_gold]
 
-	line_str.text = "STR: %d  (+%d damage)" % [_em.player_power, _em.player_power * 2]
-	line_con.text = "CON: %d  (+%d max HP)" % [_em.player_con, _em.player_con * 5]
+	line_str.text = "STR: %d (+%d gear)  Damage: %d" % [total_str, int(bonuses.get("str_bonus", 0)), total_str * 2]
+	line_con.text = "CON: %d (+%d gear)  Max HP bonus: +%d" % [total_con, int(bonuses.get("con_bonus", 0)), int(bonuses.get("max_hp_bonus", 0))]
 
 	var pts: int = _em.unspent_points
 	invest_btn.text = "Invest Points (%d)" % pts
 	invest_btn.disabled = pts <= 0
+
+
+func _refresh_inventory_list() -> void:
+	for child in inv_list.get_children():
+		child.queue_free()
+
+	if _run_inventory == null:
+		var empty := Label.new()
+		empty.text = "RunInventory autoload missing."
+		inv_list.add_child(empty)
+		return
+
+	var query: String = inv_search.text.strip_edges().to_lower()
+	var rows: Array[Dictionary] = _run_inventory.call("get_inventory_view")
+	var mat_rows: Array[Dictionary] = _run_inventory.call("get_materials_view")
+	var shown: int = 0
+	for row in rows:
+		var item_id: String = String(row.get("item_id", ""))
+		var name: String = String(row.get("name", item_id))
+		var qty: int = int(row.get("qty", 1))
+		if not query.is_empty() and name.to_lower().find(query) < 0:
+			continue
+		var rarity: int = int(row.get("rarity", 0))
+		inv_list.add_child(_build_inventory_row(item_id, name, qty, rarity, true))
+		shown += 1
+
+	for row in mat_rows:
+		var item_id: String = String(row.get("item_id", ""))
+		var base_name: String = String(row.get("name", item_id))
+		var name: String = "%s [Material]" % base_name
+		var qty: int = int(row.get("qty", 1))
+		if not query.is_empty() and base_name.to_lower().find(query) < 0:
+			continue
+		var rarity: int = int(row.get("rarity", 0))
+		inv_list.add_child(_build_inventory_row(item_id, name, qty, rarity, false))
+		shown += 1
+
+	if shown == 0:
+		var empty := Label.new()
+		empty.text = "No inventory items."
+		empty.add_theme_color_override("font_color", Color8(122, 112, 96))
+		inv_list.add_child(empty)
+
+
+func _build_inventory_row(item_id: String, name: String, qty: int, rarity: int, can_equip: bool) -> Control:
+	var row_panel := PanelContainer.new()
+	row_panel.custom_minimum_size = Vector2(0, 44)
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 6)
+	row_panel.add_child(row)
+
+	var name_label := Label.new()
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	name_label.text = "%s (x%d)" % [name, qty]
+	name_label.clip_text = true
+	name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	name_label.add_theme_color_override("font_color", RARITY_COLORS.get(rarity, Color8(154, 144, 128)))
+	row.add_child(name_label)
+
+	var inspect_btn := Button.new()
+	inspect_btn.text = "Inspect"
+	inspect_btn.custom_minimum_size = Vector2(60, 22)
+	inspect_btn.pressed.connect(func():
+		_selected_item_id = item_id
+		_refresh_inspect_panel()
+	)
+	row.add_child(inspect_btn)
+
+	if can_equip:
+		var equip_btn := Button.new()
+		equip_btn.text = "Equip"
+		equip_btn.custom_minimum_size = Vector2(54, 22)
+		equip_btn.pressed.connect(func():
+			if _run_inventory.call("equip", item_id):
+				_selected_item_id = item_id
+				_refresh_all_panels()
+		)
+		row.add_child(equip_btn)
+
+	return row_panel
+
+
+func _refresh_craft_list() -> void:
+	for child in craft_list.get_children():
+		child.queue_free()
+
+	var recipes: Array[Dictionary] = CraftingRecipes.get_all()
+	var query: String = stash_search.text.strip_edges().to_lower()
+	var shown: int = 0
+	for recipe in recipes:
+		var name: String = String(recipe.get("display_name", "Unknown Recipe"))
+		if not query.is_empty() and name.to_lower().find(query) < 0:
+			continue
+		craft_list.add_child(_build_recipe_row(recipe))
+		shown += 1
+
+	if shown == 0:
+		var empty := Label.new()
+		empty.text = "No matching recipes."
+		empty.add_theme_color_override("font_color", Color8(122, 112, 96))
+		craft_list.add_child(empty)
+
+
+func _build_recipe_row(recipe: Dictionary) -> Control:
+	var row_panel := PanelContainer.new()
+	row_panel.custom_minimum_size = Vector2(0, 56)
+
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	row_panel.add_child(v)
+
+	var top := HBoxContainer.new()
+	top.add_theme_constant_override("separation", 6)
+	v.add_child(top)
+
+	var name: String = String(recipe.get("display_name", "Recipe"))
+	var item_id: String = String(recipe.get("item_id", ""))
+	var name_label := Label.new()
+	name_label.text = name
+	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(name_label)
+
+	var craft_btn := Button.new()
+	craft_btn.text = "Craft"
+	craft_btn.custom_minimum_size = Vector2(52, 22)
+	var req: Dictionary = recipe.get("requirements", {})
+	craft_btn.disabled = _run_inventory == null or not _run_inventory.call("can_craft", req)
+	craft_btn.pressed.connect(func():
+		_on_craft_pressed(item_id, req)
+	)
+	top.add_child(craft_btn)
+
+	var inspect_btn := Button.new()
+	inspect_btn.text = "Inspect"
+	inspect_btn.custom_minimum_size = Vector2(54, 22)
+	inspect_btn.pressed.connect(func():
+		_selected_item_id = item_id
+		_refresh_inspect_panel()
+	)
+	top.add_child(inspect_btn)
+
+	var req_label := Label.new()
+	req_label.text = _format_requirements(req)
+	req_label.add_theme_font_size_override("font_size", 11)
+	req_label.add_theme_color_override("font_color", Color8(122, 112, 96))
+	v.add_child(req_label)
+	return row_panel
+
+
+func _format_requirements(requirements: Dictionary) -> String:
+	if requirements.is_empty():
+		return "No materials required."
+	var parts: PackedStringArray = []
+	for item_id in requirements.keys():
+		var needed: int = int(requirements[item_id])
+		var mats: Dictionary = _run_inventory.get("materials") if _run_inventory else {}
+		var have: int = int(mats.get(item_id, 0))
+		var name: String = _run_inventory.call("get_item_name", String(item_id)) if _run_inventory else String(item_id)
+		parts.append("%s %d/%d" % [name, have, needed])
+	return "Requires: %s" % ", ".join(parts)
+
+
+func _on_craft_pressed(item_id: String, requirements: Dictionary) -> void:
+	if _run_inventory == null:
+		return
+	if not _run_inventory.call("consume_materials", requirements):
+		return
+	_run_inventory.call("add_item", item_id, 1)
+	_selected_item_id = item_id
+	_refresh_all_panels()
+
+
+func _refresh_equipment_slots() -> void:
+	if _run_inventory == null:
+		return
+	var slots: Dictionary = _run_inventory.get("equipment_slots")
+	for child in equip_grid.get_children():
+		if child is not Button:
+			continue
+		var button := child as Button
+		var slot_key: String = String(button.get_meta("slot_key", ""))
+		var slot_label: String = SLOT_LABELS.get(slot_key, slot_key)
+		var item_id: String = String(slots.get(slot_key, ""))
+		if item_id.is_empty():
+			button.text = "%s\nEmpty" % slot_label
+			button.add_theme_color_override("font_color", Color8(122, 112, 96))
+		else:
+			var item_name: String = _run_inventory.call("get_item_name", item_id)
+			button.text = "%s\n%s" % [slot_label, item_name]
+			button.add_theme_color_override("font_color", Color8(240, 232, 216))
+
+
+func _on_equip_slot_pressed(slot_key: String) -> void:
+	if _run_inventory == null:
+		return
+	var slots: Dictionary = _run_inventory.get("equipment_slots")
+	var item_id: String = String(slots.get(slot_key, ""))
+	if item_id.is_empty():
+		return
+	_run_inventory.call("unequip", slot_key)
+	_selected_item_id = item_id
+	_refresh_all_panels()
+
+
+func _refresh_inspect_panel() -> void:
+	if _selected_item_id.is_empty() or _run_inventory == null:
+		var loot_summary: String = _run_inventory.call("get_last_loot_summary") if _run_inventory else ""
+		inspect_label.text = "Not Inspecting Anything..."
+		if not loot_summary.is_empty():
+			inspect_label.text += "\nLast loot: %s" % loot_summary
+		return
+
+	var item: ItemData = _run_inventory.call("get_item", _selected_item_id)
+	if item == null:
+		inspect_label.text = "Unknown item."
+		return
+
+	var lines: PackedStringArray = []
+	lines.append("%s" % item.display_name)
+	lines.append(item.description)
+	lines.append("Type: %s" % _slot_name_from_item(item))
+	var bonus_parts: PackedStringArray = []
+	if item.str_bonus != 0:
+		bonus_parts.append("+%d STR" % item.str_bonus)
+	if item.con_bonus != 0:
+		bonus_parts.append("+%d CON" % item.con_bonus)
+	if item.max_hp_bonus != 0:
+		bonus_parts.append("+%d Max HP" % item.max_hp_bonus)
+	if item.base_damage_bonus != 0:
+		bonus_parts.append("+%d Base Damage" % item.base_damage_bonus)
+	if item.block_chance_bonus != 0.0:
+		bonus_parts.append("+%d%% Block Chance" % int(round(item.block_chance_bonus * 100.0)))
+	if item.block_reduction_bonus != 0.0:
+		bonus_parts.append("+%d%% Block Reduction" % int(round(item.block_reduction_bonus * 100.0)))
+	if bonus_parts.is_empty():
+		bonus_parts.append("No stat bonuses")
+	lines.append("Bonuses: %s" % ", ".join(bonus_parts))
+	inspect_label.text = "\n".join(lines)
+
+
+func _slot_name_from_item(item: ItemData) -> String:
+	match item.equip_slot:
+		ItemData.EquipSlot.HELMET:
+			return "Helmet"
+		ItemData.EquipSlot.CHESTPIECE:
+			return "Chestpiece"
+		ItemData.EquipSlot.LEGGINGS:
+			return "Leggings"
+		ItemData.EquipSlot.BOOTS:
+			return "Boots"
+		ItemData.EquipSlot.WEAPON:
+			return "Weapon"
+		ItemData.EquipSlot.CHARM:
+			return "Charm"
+		_:
+			return "Material"
+
+
+func _on_search_changed(_new_text: String) -> void:
+	_refresh_inventory_list()
+	_refresh_craft_list()
+
+
+func _on_loot_received(summary_text: String) -> void:
+	heal_popup.text = summary_text
+	heal_popup.modulate.a = 1.0
+	heal_popup.visible = true
+	_fade_out_popup()
+	_refresh_inspect_panel()
 
 
 func _on_hide_pressed() -> void:

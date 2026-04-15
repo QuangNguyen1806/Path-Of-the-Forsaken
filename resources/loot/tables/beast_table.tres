@@ -1,0 +1,24 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/LootTableData.gd" id="1_loot"]
+
+[resource]
+script = ExtResource("1_loot")
+drop_chance = 0.64
+max_rolls = 1
+entries = [{
+"item_id": "rat_hide",
+"weight": 55,
+"min_qty": 1,
+"max_qty": 2
+}, {
+"item_id": "slime_gel",
+"weight": 30,
+"min_qty": 1,
+"max_qty": 2
+}, {
+"item_id": "worn_boots",
+"weight": 15,
+"min_qty": 1,
+"max_qty": 1
+}]

@@ -1,0 +1,13 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "goblin_leather"
+display_name = "Goblin Leather"
+description = "Tough hide strips cut from goblin scout gear."
+item_kind = 1
+equip_slot = 0
+rarity = 0
+tags = PackedStringArray("material", "crafting", "goblin")
