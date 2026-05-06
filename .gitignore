@@ -1,3 +1,26 @@
 # Godot 4+ specific ignores
 .godot/
 /android/
+
+# Godot export/cache folders
+.import/
+.export/
+
+# Mono/C# (only relevant if project uses C#)
+.mono/
+*.csproj
+*.sln
+
+# Editor/runtime temp files
+*.log
+*.tmp
+
+# OS junk
+.DS_Store
+Thumbs.db
+
+# IDE/editor local settings
+.vscode/
+.idea/
+*.swp
+*.swo

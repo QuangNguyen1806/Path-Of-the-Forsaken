@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "healing_potion"
+display_name = "Healing Potion"
+description = "A stronger red potion with a bitter aftertaste. Drink in battle to restore a larger chunk of health."
+item_kind = 2
+equip_slot = 0
+rarity = 1
+heal_flat = 24
+heal_percent_of_max = 0.14
+tags = PackedStringArray("consumable", "potion")

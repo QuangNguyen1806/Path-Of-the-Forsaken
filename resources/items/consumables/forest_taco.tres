@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "forest_taco"
+display_name = "Forest Taco"
+description = "A warm taco from a suspicious stand. Surprisingly good. Restores a small amount of health in battle."
+item_kind = 2
+equip_slot = 0
+rarity = 0
+heal_flat = 10
+heal_percent_of_max = 0.05
+tags = PackedStringArray("consumable", "food")

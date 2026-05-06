@@ -18,11 +18,37 @@ var player_level:      int = 1
 var player_con:        int = 0
 var player_power:      int = 0
 var unspent_points:    int = 0
+var player_class:      String = "Knight"
+
+# ── Route / event / shop (post-camp flow) ─────────────────────────────────────
+const SEEN_NOT_PICKED_MULT: float = 0.35
+const ROUTE_OFFER_SIZE: int = 2
+const ROUTE_SCENE_PATH: String = "res://scenes/routes/RouteScene.tscn"
+const EVENT_SCENE_PATH: String = "res://scenes/events/EventScene.tscn"
+const SHOP_SCENE_PATH: String = "res://scenes/shop/ShopScene.tscn"
+
+## Picked route cards are excluded for the rest of the run. Skipped offers get a weight penalty.
+var picked_route_event_ids: Array[String] = []
+## event_id -> true if shown on a route and not chosen (applies SEEN_NOT_PICKED_MULT next roll).
+var seen_not_picked_ids: Dictionary = {}
+
+## Active narrative event (set when leaving route picker).
+var active_event_id: String = ""
+var active_event_step_id: String = ""
+
+## Optional enemy team for the *next* combat (after an event/shop). Consumed in CombatScene.
+var event_combat_override: Array = []
+
+## Shop opened from an event; consumed by ShopScene.
+var pending_shop_listings: Array[Dictionary] = []
+var pending_shop_fight_key: String = "" ## Passed to EnemyPool.templates_for_route_event after shop, or "" for default encounter spawn.
+var pending_shop_title: String = "Shop"
+var pending_shop_bg_path: String = "res://resources/assets/background/bg_shop.png"
 
 # ── Scene paths ────────────────────────────────────────────────────────────────
 const COMBAT_SCENE_PATH : String = "res://scenes/combat/CombatScene.tscn"
 const CAMP_SCENE_PATH   : String = "res://scenes/camp/CampScene.tscn"
-const VICTORY_SCENE_PATH: String = "res://scenes/combat/CombatScene.tscn"  # swap when ready
+const VICTORY_SCENE_PATH: String = "res://scenes/victory/VictoryScene.tscn"
 
 func _ready() -> void:
 	print("[EncounterManager] Autoload _ready() — node is live at /root/EncounterManager")
@@ -41,6 +67,8 @@ func start_run() -> void:
 	player_con        = 0
 	player_power      = 0
 	unspent_points    = 0
+	player_class      = "Knight"
+	_clear_route_and_event_state()
 	var run_inventory: Node = get_node_or_null("/root/RunInventory")
 	if run_inventory:
 		run_inventory.call("clear_for_new_run")
@@ -62,7 +90,237 @@ func next_encounter_or_camp() -> void:
 		_go_to_camp()
 
 func continue_after_camp() -> void:
-	print("[EncounterManager] continue_after_camp() called → going to combat")
+	print("[EncounterManager] continue_after_camp() → route pick")
+	_go_to_route()
+
+
+func _clear_route_and_event_state() -> void:
+	EventDebug.log("Encounter", "clear_route_and_event_state (picked/seen/active/shop/override reset)")
+	picked_route_event_ids.clear()
+	seen_not_picked_ids.clear()
+	active_event_id = ""
+	active_event_step_id = ""
+	event_combat_override.clear()
+	pending_shop_listings.clear()
+	pending_shop_fight_key = ""
+	pending_shop_title = "Shop"
+	pending_shop_bg_path = "res://resources/assets/background/bg_shop.png"
+
+
+func _go_to_route() -> void:
+	if not ResourceLoader.exists(ROUTE_SCENE_PATH):
+		push_error("[EncounterManager] RouteScene missing — falling back to combat")
+		EventDebug.log("Encounter", "_go_to_route: RouteScene missing → combat")
+		_go_to_combat()
+		return
+	EventDebug.log("Encounter", "scene → RouteScene", ROUTE_SCENE_PATH)
+	get_tree().change_scene_to_file(ROUTE_SCENE_PATH)
+
+
+## Weighted sample of route cards (see plan). Returns Array of entry dicts from EventLibrary pool.
+func sample_route_offer() -> Array[Dictionary]:
+	EventDebug.log(
+		"RoutePool",
+		"sample_route_offer",
+		{
+			"current_encounter": current_encounter,
+			"exclude_picked": picked_route_event_ids.duplicate(),
+			"seen_not_picked_ids": seen_not_picked_ids.duplicate(),
+		}
+	)
+	var pool: Array = EventLibrary.get_forest_pool()
+	var eligible: Array[Dictionary] = []
+	for entry in pool:
+		var eid: String = String(entry.get("event_id", ""))
+		if eid.is_empty():
+			continue
+		if eid in picked_route_event_ids and not _is_repeatable_route_event(eid):
+			continue
+		## Show only when `current_encounter` (1-based run index after wins) is high enough.
+		if current_encounter < int(entry.get("min_encounter", 0)):
+			continue
+		var w0: float = float(entry.get("base_weight", 1.0))
+		var seen_penalty: bool = eid in seen_not_picked_ids
+		if seen_penalty:
+			w0 *= SEEN_NOT_PICKED_MULT
+		var row: Dictionary = (entry as Dictionary).duplicate()
+		row["_eff_weight"] = w0
+		eligible.append(row)
+	var weight_summary: Dictionary = {}
+	for row2 in eligible:
+		weight_summary[String(row2.get("event_id", ""))] = row2.get("_eff_weight", 0.0)
+	EventDebug.log("RoutePool", "eligible after filters", {"count": eligible.size(), "eff_weights": weight_summary})
+	var result: Array[Dictionary] = []
+	var k: int = mini(ROUTE_OFFER_SIZE, eligible.size())
+	# Need fallbacks if pool thin
+	if eligible.is_empty():
+		var fb0: Array[Dictionary] = EventLibrary.get_fallback_route_cards(ROUTE_OFFER_SIZE)
+		EventDebug.log("RoutePool", "eligible empty → fallbacks only", fb0)
+		return fb0
+	for pick_n in range(k):
+		var total_w: float = 0.0
+		for row in eligible:
+			total_w += float(row.get("_eff_weight", 1.0))
+		if total_w <= 0.0:
+			break
+		var r: float = randf() * total_w
+		var acc: float = 0.0
+		var pick_idx: int = -1
+		for j in range(eligible.size()):
+			acc += float(eligible[j].get("_eff_weight", 1.0))
+			if r <= acc:
+				pick_idx = j
+				break
+		if pick_idx < 0:
+			pick_idx = 0
+		var chosen: Dictionary = eligible[pick_idx]
+		var cid: String = String(chosen.get("event_id", ""))
+		EventDebug.log("RoutePool", "weighted pick %d" % (pick_n + 1), {"picked_id": cid, "roll": r, "total_w": total_w})
+		result.append(chosen)
+		# remove same event from this offer (no replacement)
+		var next_eligible: Array[Dictionary] = []
+		for row in eligible:
+			if String(row.get("event_id", "")) == cid:
+				continue
+			next_eligible.append(row)
+		eligible = next_eligible
+	while result.size() > ROUTE_OFFER_SIZE:
+		result.pop_back()
+	var final_ids: PackedStringArray = []
+	for e in result:
+		final_ids.append(String(e.get("event_id", "")))
+	EventDebug.log("RoutePool", "final offer (card order)", final_ids)
+	return result
+
+
+## Call when player commits a card. `offered_ids` = all event_ids shown this screen.
+func commit_route_selection(offered_event_ids: Array[String], picked_event_id: String) -> void:
+	EventDebug.log(
+		"RoutePick",
+		"commit_route_selection",
+		{"offered": offered_event_ids, "picked": picked_event_id}
+	)
+	for eid in offered_event_ids:
+		if eid != picked_event_id and not eid.is_empty():
+			seen_not_picked_ids[eid] = true
+	if seen_not_picked_ids.has(picked_event_id):
+		seen_not_picked_ids.erase(picked_event_id)
+	if not _is_repeatable_route_event(picked_event_id) and not picked_event_id in picked_route_event_ids:
+		picked_route_event_ids.append(picked_event_id)
+	active_event_id = picked_event_id
+	var data: Dictionary = EventLibrary.get_event_data(picked_event_id)
+	active_event_step_id = String(data.get("start", "start"))
+	EventDebug.log(
+		"RoutePick",
+		"state after commit",
+		{
+			"active_event_id": active_event_id,
+			"active_event_step_id": active_event_step_id,
+			"picked_route_event_ids": picked_route_event_ids.duplicate(),
+			"seen_not_picked_ids": seen_not_picked_ids.duplicate(),
+		}
+	)
+
+
+func go_to_event_scene() -> void:
+	if not ResourceLoader.exists(EVENT_SCENE_PATH):
+		EventDebug.log("Encounter", "EventScene missing → finish_event_to_combat(forest_medium)")
+		finish_event_to_combat("forest_medium")
+		return
+	EventDebug.log("Encounter", "scene → EventScene", EVENT_SCENE_PATH)
+	get_tree().change_scene_to_file(EVENT_SCENE_PATH)
+
+
+func _is_repeatable_route_event(event_id: String) -> bool:
+	return event_id in ["evt_taco_stand", "evt_potion_store"]
+
+
+## Set enemy templates for the next combat (cleared after read in CombatScene).
+func set_next_combat_override(templates: Array) -> void:
+	event_combat_override = templates
+
+
+func take_event_combat_override() -> Array:
+	var t: Array = event_combat_override
+	event_combat_override = []
+	if t.size() > 0:
+		var names: PackedStringArray = []
+		for tmpl in t:
+			names.append(String((tmpl as Dictionary).get("name", "?")))
+		EventDebug.log("CombatSpawn", "take_event_combat_override (consumed)", {"enemies": names})
+	else:
+		EventDebug.log("CombatSpawn", "take_event_combat_override (empty — use default encounter table)")
+	return t
+
+
+func begin_event_shop(
+	shop_listings: Array,
+	post_combat_fight_key: String = "",
+	shop_title: String = "Shop",
+	shop_bg_path: String = "res://resources/assets/background/bg_shop.png"
+) -> void:
+	pending_shop_listings = shop_listings as Array[Dictionary]
+	pending_shop_fight_key = post_combat_fight_key
+	pending_shop_title = shop_title
+	pending_shop_bg_path = shop_bg_path
+	EventDebug.log(
+		"Shop",
+		"begin_event_shop",
+		{
+			"listings": pending_shop_listings.duplicate(),
+			"post_combat_fight_key": post_combat_fight_key,
+			"shop_title": shop_title,
+			"shop_bg_path": shop_bg_path,
+		}
+	)
+	if not ResourceLoader.exists(SHOP_SCENE_PATH):
+		EventDebug.log("Shop", "ShopScene missing → finish_event_to_combat instead")
+		finish_event_to_combat(post_combat_fight_key)
+		return
+	EventDebug.log("Shop", "scene → ShopScene", SHOP_SCENE_PATH)
+	get_tree().change_scene_to_file(SHOP_SCENE_PATH)
+
+
+func finish_shop_and_go_to_combat() -> void:
+	EventDebug.log("Shop", "finish_shop_and_go_to_combat (leaving shop)")
+	if not pending_shop_fight_key.is_empty():
+		event_combat_override = EnemyPool.templates_for_route_event(pending_shop_fight_key)
+		var nm: PackedStringArray = []
+		for tmpl2 in event_combat_override:
+			nm.append(String((tmpl2 as Dictionary).get("name", "?")))
+		EventDebug.log("Shop", "next combat override from post_shop_fight", {"key": pending_shop_fight_key, "enemies": nm})
+	else:
+		EventDebug.log("Shop", "post_shop_fight_key empty — next combat uses default encounter roll (no override)")
+	pending_shop_listings.clear()
+	pending_shop_fight_key = ""
+	pending_shop_title = "Shop"
+	pending_shop_bg_path = "res://resources/assets/background/bg_shop.png"
+	_go_to_combat()
+
+
+## Max HP (camp formula) for healing between battles without a Player node.
+func get_effective_max_hp_for_run() -> int:
+	var base: int = 65
+	var con: int = player_con
+	var ri: Node = get_node_or_null("/root/RunInventory")
+	if ri and ri.has_method("get_total_bonuses"):
+		var b: Dictionary = ri.get_total_bonuses()
+		base += (con + int(b.get("con_bonus", 0))) * 5
+		base += int(b.get("max_hp_bonus", 0))
+	return base
+
+
+## Set optional combat override for `fight_key` (EnemyPool) then load combat.
+func finish_event_to_combat(fight_key: String) -> void:
+	EventDebug.log("Encounter", "finish_event_to_combat", {"fight_key": fight_key})
+	if not fight_key.is_empty():
+		event_combat_override = EnemyPool.templates_for_route_event(fight_key)
+		var nm2: PackedStringArray = []
+		for tmpl3 in event_combat_override:
+			nm2.append(String((tmpl3 as Dictionary).get("name", "?")))
+		EventDebug.log("Encounter", "event_combat_override set", {"enemies": nm2})
+	else:
+		EventDebug.log("Encounter", "fight_key empty — no override; combat uses encounter index only")
 	_go_to_combat()
 
 # ── XP / Leveling ──────────────────────────────────────────────────────────────
@@ -93,8 +351,21 @@ func xp_to_next_level() -> int:
 # ── Scene transitions ──────────────────────────────────────────────────────────
 
 func _go_to_combat() -> void:
+	if current_encounter >= TOTAL_ENCOUNTERS and event_combat_override.is_empty():
+		EventDebug.log("CombatTransition", "_go_to_combat blocked after final encounter → victory")
+		_go_to_victory()
+		return
+	var ov_count: int = event_combat_override.size()
+	var ov_names: PackedStringArray = []
+	for t0 in event_combat_override:
+		ov_names.append(String((t0 as Dictionary).get("name", "?")))
 	print("[EncounterManager] _go_to_combat() → path=", COMBAT_SCENE_PATH)
 	print("[EncounterManager] ResourceLoader.exists(COMBAT_SCENE_PATH) = ", ResourceLoader.exists(COMBAT_SCENE_PATH))
+	EventDebug.log(
+		"CombatTransition",
+		"_go_to_combat",
+		{"path": COMBAT_SCENE_PATH, "override_enemy_count": ov_count, "override_enemies": ov_names, "encounter_index": current_encounter}
+	)
 	if ResourceLoader.exists(COMBAT_SCENE_PATH):
 		print("[EncounterManager] Calling get_tree().change_scene_to_file(COMBAT_SCENE_PATH)")
 		get_tree().change_scene_to_file(COMBAT_SCENE_PATH)
@@ -130,14 +401,15 @@ func save_player_state(player) -> void:
 	player_gold     = player.gold
 	player_xp       = player.get("xp") if player.get("xp") != null else player_xp
 	player_level    = player.level
+	player_class    = String(player.entity_name)
 	print("[EncounterManager] Saved → hp=", player_hp_carry, " gold=", player_gold,
 		" xp=", player_xp, " level=", player_level,
-		" con=", player_con, " power=", player_power)
+		" con=", player_con, " power=", player_power, " class=", player_class)
 
 func restore_player_state(player) -> void:
 	print("[EncounterManager] restore_player_state() called")
 	print("[EncounterManager] Restoring → hp_carry=", player_hp_carry, " gold=", player_gold,
-		" level=", player_level, " con=", player_con, " power=", player_power)
+		" level=", player_level, " con=", player_con, " power=", player_power, " class=", player_class)
 	if player.stats:
 		player.stats.con      = player_con
 		player.stats.str_stat = player_power
@@ -149,6 +421,7 @@ func restore_player_state(player) -> void:
 		player.hp_changed.emit(player.current_hp, player.stats.get_max_hp())
 	player.gold  = player_gold
 	player.level = player_level
+	player.entity_name = player_class
 	print("[EncounterManager] Player restored → current_hp=", player.current_hp, " gold=", player.gold, " level=", player.level)
 
 func is_boss_encounter() -> bool:

@@ -25,13 +25,20 @@ const BG_TEXTURE_PATHS: PackedStringArray = [
 @export var sprite_scale_min: float = 1.0
 @export var sprite_scale_max: float = 3.5
 @export var battle_y_offset_px: float = 84.0
+@export var player_ground_adjust_px: float = 54.0
 @export var player_scale_multiplier: float = 1.5
 @export var enemy_scale_multiplier: float = 1.5
 @export var player_attack_offset_px: float = 78.0
 @export var player_attack_move_sec: float = 0.14
+@export var enemy_attack_offset_px: float = 70.0
+@export var enemy_attack_move_sec: float = 0.12
+@export var ally_attack_offset_px: float = 78.0
+@export var ally_attack_move_sec: float = 0.12
 
 var _player_sprite_anchor: Node2D
 var _enemy_sprite_anchors: Array[Node2D] = []
+var _ally_sprite_anchor: Node2D
+var _ally_node: Node
 var _player_animator: AnimatedSprite2D
 var _player_home_position: Vector2 = Vector2.ZERO
 var _last_player_hp: int = -1
@@ -92,7 +99,22 @@ func _ready() -> void:
 	if not EnemyScript:
 		push_error("CombatScene: Enemy.gd failed to load")
 
-	var templates: Array = EnemyPool.pick_team_for_encounter(encounter_index)
+	var templates: Array = []
+	if em and em.has_method("take_event_combat_override"):
+		templates = em.call("take_event_combat_override") as Array
+	if templates.is_empty():
+		templates = EnemyPool.pick_team_for_encounter(encounter_index)
+		EventDebug.log(
+			"CombatScene",
+			"enemy team from EnemyPool.pick_team_for_encounter",
+			{"encounter_index": encounter_index, "count": templates.size(), "names": _template_names(templates)}
+		)
+	else:
+		EventDebug.log(
+			"CombatScene",
+			"enemy team from event_combat_override",
+			{"encounter_index": encounter_index, "count": templates.size(), "names": _template_names(templates)}
+		)
 
 	for i in templates.size():
 		var template: Dictionary = templates[i]
@@ -119,6 +141,8 @@ func _ready() -> void:
 
 		enemies_node.add_child(enemy)
 		enemy.call("setup")
+		var captured_enemy: Node = enemy
+		enemy.entity_died.connect(func(): _on_enemy_died_visual(captured_enemy))
 
 		if EnemySpriteScript:
 			var anchor := Node2D.new()
@@ -133,7 +157,10 @@ func _ready() -> void:
 	var enemy_list: Array = enemies_node.get_children()
 	combat_manager.call("setup", player_node, enemy_list)
 	combat_manager.connect("player_skill_animation", _on_player_skill_animation)
+	combat_manager.connect("enemy_skill_animation", _on_enemy_skill_animation)
+	combat_manager.connect("ally_skill_animation", _on_ally_skill_animation)
 	combat_manager.connect("player_block_animation", _on_player_block_animation)
+	combat_manager.connect("summon_requested", _on_summon_requested)
 	combat_manager.connect("player_turn_started", _on_player_turn_started_visual)
 	combat_manager.connect("enemy_turn_started", _on_enemy_turn_started_visual)
 	player_node.hp_changed.connect(_on_player_hp_changed)
@@ -175,9 +202,13 @@ func _layout_stage() -> void:
 	if _player_sprite_anchor:
 		_player_home_position = Vector2(size.x * player_x_fraction, size.y * floor_y_fraction)
 		_player_home_position.y += battle_y_offset_px
+		_player_home_position.y += player_ground_adjust_px
 		if not _attack_anim_running:
 			_player_sprite_anchor.position = _player_home_position
 		_player_sprite_anchor.scale = Vector2(scale_f * player_scale_multiplier, scale_f * player_scale_multiplier)
+	if _ally_sprite_anchor:
+		_ally_sprite_anchor.position = _player_home_position + Vector2(92.0, 0.0)
+		_ally_sprite_anchor.scale = Vector2(scale_f * 1.4, scale_f * 1.4)
 	for i in _enemy_sprite_anchors.size():
 		var anchor: Node2D = _enemy_sprite_anchors[i]
 		anchor.position = Vector2(
@@ -342,6 +373,95 @@ func _get_enemy_anchor_for_target(target) -> Node2D:
 	return null
 
 
+func _on_enemy_died_visual(enemy: Node) -> void:
+	var anchor := _get_enemy_anchor_for_target(enemy)
+	if anchor == null:
+		return
+	anchor.visible = false
+
+
+func _on_summon_requested(kind: String) -> void:
+	if _ally_sprite_anchor:
+		_ally_sprite_anchor.queue_free()
+		_ally_sprite_anchor = null
+	if _ally_node:
+		_ally_node.queue_free()
+		_ally_node = null
+
+	var summon_script := load("res://scripts/entities/SummonAlly.gd") as Script
+	if summon_script == null:
+		return
+	_ally_node = summon_script.new()
+	_ally_node.name = "SummonAlly"
+	stage.add_child(_ally_node)
+	_ally_node.call("setup_summon", kind)
+	_ally_node.entity_died.connect(_on_ally_died_visual)
+	combat_manager.call("set_ally", _ally_node)
+
+	_ally_sprite_anchor = Node2D.new()
+	stage.add_child(_ally_sprite_anchor)
+	var sprite := Sprite2D.new()
+	var sprite_path := "res://resources/assets/sprites/summons/summon_servant.png"
+	if kind == "prospective_knight":
+		sprite_path = "res://resources/assets/sprites/summons/summon_prospective_knight.png"
+	sprite.texture = _load_runtime_texture(sprite_path)
+	sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	sprite.centered = true
+	sprite.offset = Vector2(0.0, -32.0)
+	_ally_sprite_anchor.add_child(sprite)
+	_layout_stage()
+
+
+func _on_ally_died_visual() -> void:
+	if _ally_sprite_anchor:
+		_ally_sprite_anchor.visible = false
+
+
+func _on_ally_skill_animation(skill_name: String, _ally, target) -> void:
+	if _ally_sprite_anchor == null:
+		return
+	var target_anchor := _get_enemy_anchor_for_target(target)
+	if target_anchor == null:
+		return
+	_run_ally_skill_animation(skill_name, _ally_sprite_anchor, target_anchor)
+
+
+func _run_ally_skill_animation(skill_name: String, anchor: Node2D, target_anchor: Node2D) -> void:
+	var home := anchor.position
+	var attack_pos := target_anchor.position + Vector2(-ally_attack_offset_px, 0.0)
+	_anim_log("ally attack anim -> %s" % skill_name)
+	var tw_in := create_tween()
+	tw_in.tween_property(anchor, "position", attack_pos, ally_attack_move_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await tw_in.finished
+	var tw_out := create_tween()
+	tw_out.tween_property(anchor, "position", home, ally_attack_move_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+
+
+func _load_runtime_texture(path: String) -> Texture2D:
+	var img := Image.new()
+	if img.load(ProjectSettings.globalize_path(path)) == OK:
+		return ImageTexture.create_from_image(img)
+	return load(path) as Texture2D
+
+
+func _on_enemy_skill_animation(skill_name: String, enemy) -> void:
+	var anchor := _get_enemy_anchor_for_target(enemy)
+	if anchor == null:
+		return
+	_run_enemy_skill_animation(skill_name, anchor)
+
+
+func _run_enemy_skill_animation(skill_name: String, anchor: Node2D) -> void:
+	var home := anchor.position
+	var attack_pos := _player_home_position + Vector2(enemy_attack_offset_px, 0.0)
+	_anim_log("enemy attack anim -> %s" % skill_name)
+	var tw_in := create_tween()
+	tw_in.tween_property(anchor, "position", attack_pos, enemy_attack_move_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	await tw_in.finished
+	var tw_out := create_tween()
+	tw_out.tween_property(anchor, "position", home, enemy_attack_move_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+
+
 func _on_player_block_animation() -> void:
 	if _player_animator == null:
 		return
@@ -416,3 +536,10 @@ func _apply_equipment_bonuses_to_player(player: Node, run_inventory: Node) -> vo
 func _anim_log(msg: String) -> void:
 	if DEBUG_ANIM:
 		print("[CombatAnim] ", msg)
+
+
+func _template_names(templates: Array) -> PackedStringArray:
+	var a: PackedStringArray = []
+	for t in templates:
+		a.append(String((t as Dictionary).get("name", "?")))
+	return a

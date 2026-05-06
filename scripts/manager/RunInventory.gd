@@ -37,6 +37,8 @@ var _last_loot_summary: String = ""
 
 func _ready() -> void:
 	_rebuild_item_cache()
+	# Dev: so first launch (main scene = combat) still has consumables to test.
+	add_item("minor_healing_potion", 2)
 
 
 func _rebuild_item_cache() -> void:
@@ -74,6 +76,7 @@ func clear_for_new_run() -> void:
 	for slot in EQUIPMENT_SLOT_KEYS:
 		equipment_slots[slot] = ""
 	_last_loot_summary = ""
+	add_item("minor_healing_potion", 2)
 	inventory_changed.emit()
 	materials_changed.emit()
 	equipment_changed.emit()
@@ -98,6 +101,9 @@ func add_item(item_id: String, qty: int = 1) -> bool:
 	if item.is_material():
 		materials[item_id] = int(materials.get(item_id, 0)) + qty
 		materials_changed.emit()
+	elif item.is_equipment() or item.is_consumable():
+		inventory_items[item_id] = int(inventory_items.get(item_id, 0)) + qty
+		inventory_changed.emit()
 	else:
 		inventory_items[item_id] = int(inventory_items.get(item_id, 0)) + qty
 		inventory_changed.emit()
@@ -218,11 +224,15 @@ func get_materials_view() -> Array[Dictionary]:
 	return rows
 
 
-func apply_loot(drops: Array[Dictionary]) -> String:
+## Accepts untyped Array so callers using Object.call() (Variant) still match.
+func apply_loot(drops: Array) -> String:
 	var parts: PackedStringArray = []
 	for entry in drops:
-		var item_id: String = String(entry.get("item_id", ""))
-		var qty: int = int(entry.get("qty", 0))
+		if not entry is Dictionary:
+			continue
+		var d: Dictionary = entry
+		var item_id: String = String(d.get("item_id", ""))
+		var qty: int = int(d.get("qty", 0))
 		if item_id.is_empty() or qty <= 0:
 			continue
 		if not add_item(item_id, qty):

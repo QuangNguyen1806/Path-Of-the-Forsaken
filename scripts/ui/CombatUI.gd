@@ -57,10 +57,13 @@ const BAR_BG := Color(0.12, 0.12, 0.14, 1.0)
 @onready var target_btns_vbox: VBoxContainer = $Root/EnemyTargetPopup/VBox/TargetButtonsVBox
 @onready var target_back_btn: Button = $Root/EnemyTargetPopup/VBox/BackButton
 
+var _encounter_label: Label
 var player_ref: Node
+var _active_actor_ref: Node
 var combat_ref: Node
 var pending_skill = null
 var enemy_panel_data: Dictionary = {}
+var _ally_panel_data: Dictionary = {}
 
 var _drawer_open: bool = false
 var _banner_queue: Array[Dictionary] = []
@@ -69,9 +72,19 @@ var _enemy_turn_context: bool = false
 var _items_popup: PanelContainer
 var _items_list_vbox: VBoxContainer
 
+var _log_toggle: Button
+var _log_panel: PanelContainer
+var _log_text: TextEdit
+var _combat_log_open: bool = false
+var _keybinds_enabled: bool = true
+var _keybind_toggle: Button
+var _keybind_panel: PanelContainer
+var _keybind_checkbox: CheckBox
+
 
 func init(player, combat) -> void:
 	player_ref = player
+	_active_actor_ref = player
 	combat_ref = combat
 
 	_apply_bar_style(hp_bar, HP_FILL)
@@ -94,6 +107,11 @@ func init(player, combat) -> void:
 	banner_label.add_theme_color_override("font_color", Color.WHITE)
 	banner_label.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.55))
 	banner_label.add_theme_constant_override("outline_size", 3)
+	class_label.add_theme_color_override("font_color", Color.BLACK)
+	gold_label.add_theme_color_override("font_color", Color.BLACK)
+	hp_label.add_theme_color_override("font_color", Color.BLACK)
+	stamina_label.add_theme_color_override("font_color", Color.BLACK)
+	_build_encounter_label()
 
 	turn_sidebar.clip_contents = true
 	turn_sidebar.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
@@ -106,6 +124,11 @@ func init(player, combat) -> void:
 	combat_ref.connect("player_turn_started", _on_player_turn)
 	combat_ref.connect("enemy_turn_started", _on_enemy_turn)
 	combat_ref.connect("combat_ended", _on_combat_ended)
+	combat_ref.connect("log_message", _on_combat_log_message)
+	if combat_ref.has_signal("ally_turn_started"):
+		combat_ref.connect("ally_turn_started", _on_ally_turn)
+	if combat_ref.has_signal("ally_turn_ended"):
+		combat_ref.connect("ally_turn_ended", _on_ally_turn_ended)
 
 	fight_btn.pressed.connect(_on_fight_pressed)
 	items_btn.pressed.connect(_on_items_pressed)
@@ -118,11 +141,41 @@ func init(player, combat) -> void:
 	skill_scroll.custom_minimum_size.y = 0.0
 	target_popup.visible = false
 	_build_items_popup()
+	_build_combat_log_ui()
+	_build_keybind_settings_ui()
 
 	_build_enemy_panels()
 	_refresh_all()
 	_update_turn_label()
 	_set_action_bar_disabled(true)
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not _keybinds_enabled:
+		return
+	if event is not InputEventKey:
+		return
+	var key_event := event as InputEventKey
+	if not key_event.pressed or key_event.echo:
+		return
+	match key_event.keycode:
+		KEY_1:
+			_handle_skill_or_attack_hotkey(1)
+		KEY_2:
+			if skill_drawer.visible or _drawer_open:
+				_handle_skill_or_attack_hotkey(2)
+			else:
+				_handle_items_hotkey()
+		KEY_3:
+			if skill_drawer.visible or _drawer_open:
+				_handle_skill_or_attack_hotkey(3)
+			else:
+				_handle_focus_hotkey()
+		KEY_4:
+			if skill_drawer.visible or _drawer_open:
+				_handle_skill_or_attack_hotkey(4)
+			else:
+				_handle_block_hotkey()
 
 
 func _layout_combat_proportions() -> void:
@@ -159,9 +212,11 @@ func _layout_combat_proportions() -> void:
 	block_btn.custom_minimum_size.y = btn_h
 
 	class_label.add_theme_font_size_override("font_size", maxi(13, int(vy * 0.022)))
-	gold_label.add_theme_font_size_override("font_size", maxi(13, int(vy * 0.022)))
+	gold_label.add_theme_font_size_override("font_size", maxi(18, int(vy * 0.03)))
 	turn_label.add_theme_font_size_override("font_size", maxi(17, int(vy * 0.028)))
 	banner_label.add_theme_font_size_override("font_size", maxi(18, int(vy * 0.030)))
+	if _encounter_label:
+		_encounter_label.add_theme_font_size_override("font_size", maxi(14, int(vy * 0.022)))
 
 	# Keep the bottom stack from shrinking below ~10% vh (reference dock size).
 	bottom_section.custom_minimum_size.y = float(dock_h)
@@ -171,6 +226,24 @@ func _layout_combat_proportions() -> void:
 	slide_panel.offset_top = 0.0
 	slide_panel.offset_right = 0.0
 	slide_panel.offset_bottom = 0.0
+
+
+func _build_encounter_label() -> void:
+	var em: Node = get_node_or_null("/root/EncounterManager")
+	_encounter_label = Label.new()
+	_encounter_label.text = "Forest (%s)" % (em.get_encounter_label() if em else "—")
+	_encounter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_encounter_label.add_theme_color_override("font_color", Color.WHITE)
+	_encounter_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
+	_encounter_label.add_theme_constant_override("shadow_offset_x", 1)
+	_encounter_label.add_theme_constant_override("shadow_offset_y", 1)
+	_encounter_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_encounter_label.offset_left = -300.0
+	_encounter_label.offset_top = 34.0
+	_encounter_label.offset_right = -16.0
+	_encounter_label.offset_bottom = 60.0
+	_encounter_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	$Root.add_child(_encounter_label)
 
 
 func _apply_bar_style(bar: ProgressBar, fill: Color) -> void:
@@ -269,13 +342,14 @@ func _create_enemy_panel(enemy) -> Dictionary:
 	status_lbl.add_theme_font_size_override("font_size", 10)
 	inner.add_child(status_lbl)
 
-	return {"panel": panel, "hp_bar": hp_b, "hp_label": hp_l,
+	return {"panel": panel, "name_label": name_lbl, "hp_bar": hp_b, "hp_label": hp_l,
 			"st_bar": st_b, "st_label": st_l, "status_label": status_lbl}
 
 
 func _refresh_all() -> void:
-	_update_player_bar()
+	_update_active_actor_bar()
 	_update_all_enemy_panels()
+	_update_ally_panel()
 
 
 func _class_line() -> String:
@@ -283,24 +357,32 @@ func _class_line() -> String:
 	var lv: int = player_ref.get("level")
 	var s_str: int = player_ref.stats.str_stat
 	var s_con: int = player_ref.stats.con
+	var player_class_name: String = String(player_ref.get("entity_name"))
 	if em == null:
-		return "Knight  Lvl %d   STR %d  CON %d" % [lv, s_str, s_con]
+		return "%s  Lvl %d   STR %d  CON %d" % [player_class_name, lv, s_str, s_con]
 	var next_i: int = lv + 1
 	if next_i >= Encounter_Manager.XP_TO_LEVEL.size():
-		return "Knight  Lvl %d (MAX)   STR %d  CON %d" % [lv, s_str, s_con]
+		return "%s  Lvl %d (MAX)   STR %d  CON %d" % [player_class_name, lv, s_str, s_con]
 	var cap: int = Encounter_Manager.XP_TO_LEVEL[next_i]
-	return "Knight  Lvl %d (%d/%d)   STR %d  CON %d" % [lv, em.player_xp, cap, s_str, s_con]
+	return "%s  Lvl %d (%d/%d)   STR %d  CON %d" % [player_class_name, lv, em.player_xp, cap, s_str, s_con]
 
 
-func _update_player_bar() -> void:
-	class_label.text = _class_line()
-	gold_label.text = "💰 %d" % player_ref.get("gold")
-	hp_bar.max_value = player_ref.stats.get_max_hp()
-	hp_bar.value = player_ref.get("current_hp")
-	hp_label.text = "%d/%d" % [player_ref.get("current_hp"), player_ref.stats.get_max_hp()]
-	stamina_bar.max_value = player_ref.stats.max_stamina
-	stamina_bar.value = player_ref.get("current_stamina")
-	stamina_label.text = "%d/%d" % [player_ref.get("current_stamina"), player_ref.stats.max_stamina]
+func _active_actor_line(actor: Node) -> String:
+	if actor == player_ref:
+		return _class_line()
+	return "%s   STR %d  CON %d" % [actor.entity_name, actor.stats.str_stat, actor.stats.con]
+
+
+func _update_active_actor_bar() -> void:
+	var actor := _active_actor_ref if _active_actor_ref != null else player_ref
+	class_label.text = _active_actor_line(actor)
+	gold_label.text = "GOLD: %d" % player_ref.get("gold")
+	hp_bar.max_value = actor.stats.get_max_hp()
+	hp_bar.value = actor.get("current_hp")
+	hp_label.text = "%d/%d" % [actor.get("current_hp"), actor.stats.get_max_hp()]
+	stamina_bar.max_value = actor.stats.max_stamina
+	stamina_bar.value = actor.get("current_stamina")
+	stamina_label.text = "%d/%d" % [actor.get("current_stamina"), actor.stats.max_stamina]
 
 
 func _update_all_enemy_panels() -> void:
@@ -325,6 +407,41 @@ func _update_all_enemy_panels() -> void:
 			d.status_label.text = ""
 
 
+func _update_ally_panel() -> void:
+	var ally = combat_ref.get("ally") if combat_ref != null else null
+	if ally == null or not ally.is_alive():
+		if not _ally_panel_data.is_empty():
+			var old_panel: Control = _ally_panel_data.get("panel")
+			if old_panel:
+				old_panel.queue_free()
+			var old_title: Control = _ally_panel_data.get("title")
+			if old_title:
+				old_title.queue_free()
+			_ally_panel_data.clear()
+		return
+
+	if _ally_panel_data.is_empty():
+		var title := Label.new()
+		title.text = "Summon"
+		title.add_theme_font_size_override("font_size", 13)
+		title.add_theme_color_override("font_color", Color(0.75, 0.9, 0.75))
+		enemy_area.add_child(title)
+		var data: Dictionary = _create_enemy_panel(ally)
+		data["title"] = title
+		enemy_area.add_child(data.panel)
+		_ally_panel_data = data
+
+	var d: Dictionary = _ally_panel_data
+	d.name_label.text = ally.entity_name
+	d.hp_bar.max_value = ally.stats.get_max_hp()
+	d.hp_bar.value = ally.get("current_hp")
+	d.hp_label.text = "%d/%d" % [ally.get("current_hp"), ally.stats.get_max_hp()]
+	d.st_bar.max_value = ally.stats.max_stamina
+	d.st_bar.value = ally.get("current_stamina")
+	d.st_label.text = "%d/%d" % [ally.get("current_stamina"), ally.stats.max_stamina]
+	d.panel.modulate.a = 1.0
+
+
 func _on_fight_pressed() -> void:
 	_set_action_bar_disabled(true)
 	_open_skill_drawer()
@@ -333,8 +450,10 @@ func _on_fight_pressed() -> void:
 func _open_skill_drawer() -> void:
 	for c in skill_grid.get_children():
 		c.queue_free()
+	skill_grid.columns = 4
 
-	for skill in player_ref.call("get_available_skills"):
+	var actor := _active_actor_ref if _active_actor_ref != null else player_ref
+	for skill in actor.call("get_available_skills"):
 		var btn := Button.new()
 		btn.custom_minimum_size = Vector2(108, 56)
 		if skill.cooldown_current > 0:
@@ -342,7 +461,7 @@ func _open_skill_drawer() -> void:
 			btn.disabled = true
 		else:
 			btn.text = "%s\n%d ST" % [skill.skill_name, skill.stamina_cost]
-			btn.disabled = not skill.can_use(player_ref.get("current_stamina"))
+			btn.disabled = not skill.can_use(actor.get("current_stamina"))
 		var captured = skill
 		btn.pressed.connect(func(): _on_skill_chosen(captured))
 
@@ -378,6 +497,11 @@ func _on_drawer_back_pressed() -> void:
 func _on_skill_chosen(skill) -> void:
 	pending_skill = skill
 	await _close_skill_drawer()
+	if int(skill.target_type) == SkillData.TargetType.SELF:
+		pending_skill = null
+		_set_action_bar_disabled(true)
+		combat_ref.call("player_execute_skill", skill, player_ref)
+		return
 	_show_target_popup()
 
 
@@ -393,6 +517,76 @@ func _on_block_pressed() -> void:
 
 func _on_items_pressed() -> void:
 	_show_items_popup()
+
+
+func _handle_skill_or_attack_hotkey(slot: int) -> void:
+	if combat_ref == null:
+		return
+	var state_now := int(combat_ref.get("state"))
+	if state_now != 0 and state_now != 3:  # AWAITING_PLAYER or AWAITING_ALLY
+		return
+	if target_popup.visible:
+		return
+	if skill_drawer.visible or _drawer_open:
+		var skill_name := _skill_name_for_hotkey(slot)
+		if skill_name.is_empty():
+			return
+		var selected_skill = _find_available_skill(skill_name)
+		if selected_skill != null:
+			_on_skill_chosen(selected_skill)
+		return
+	if not fight_btn.disabled:
+		_on_fight_pressed()
+
+
+func _skill_name_for_hotkey(slot: int) -> String:
+	match slot:
+		1:
+			return "Strike"
+		2:
+			return "Stab"
+		3:
+			return "Double Trouble"
+		4:
+			return "Devastating Strike"
+		_:
+			return ""
+
+
+func _handle_items_hotkey() -> void:
+	if combat_ref == null or int(combat_ref.get("state")) != 0:
+		return
+	if target_popup.visible:
+		return
+	if not items_btn.disabled:
+		_on_items_pressed()
+
+
+func _handle_focus_hotkey() -> void:
+	if combat_ref == null or int(combat_ref.get("state")) != 0:
+		return
+	if not focus_btn.disabled:
+		_on_focus_pressed()
+
+
+func _handle_block_hotkey() -> void:
+	if combat_ref == null or int(combat_ref.get("state")) != 0:
+		return
+	if not block_btn.disabled:
+		_on_block_pressed()
+
+
+func _find_available_skill(skill_name: String):
+	var actor := _active_actor_ref if _active_actor_ref != null else player_ref
+	for skill in actor.call("get_available_skills"):
+		if String(skill.skill_name).to_lower() != skill_name.to_lower():
+			continue
+		if skill.cooldown_current > 0:
+			return null
+		if not skill.can_use(actor.get("current_stamina")):
+			return null
+		return skill
+	return null
 
 
 func _build_items_popup() -> void:
@@ -422,10 +616,12 @@ func _build_items_popup() -> void:
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	outer.add_child(scroll)
 
 	_items_list_vbox = VBoxContainer.new()
 	_items_list_vbox.add_theme_constant_override("separation", 4)
+	_items_list_vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(_items_list_vbox)
 
 	var close_btn := Button.new()
@@ -460,33 +656,63 @@ func _show_items_popup() -> void:
 		var item_id: String = String(row.get("item_id", ""))
 		var qty: int = int(row.get("qty", 1))
 		var item: ItemData = run_inventory.call("get_item", item_id)
-		var is_consumable: bool = item != null and item.tags.has("food")
-		if not is_consumable:
+		var heals: bool = item != null and item.is_consumable() and (item.heal_flat > 0 or item.heal_percent_of_max > 0.0)
+		if not heals:
 			continue
 		var item_name: String = String(row.get("name", item_id))
-		_items_list_vbox.add_child(_build_item_popup_row(item_name, qty))
+		_items_list_vbox.add_child(_build_item_popup_row(item_id, item_name, qty, item))
 		any_items = true
 
 	if not any_items:
 		var empty := Label.new()
-		empty.text = "No consumables."
+		empty.text = "No healing items."
 		empty.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_items_list_vbox.add_child(empty)
 
 	_items_popup.visible = true
 
 
-func _build_item_popup_row(item_name: String, qty: int) -> Control:
+func _build_item_popup_row(item_id: String, item_name: String, qty: int, item: ItemData) -> Control:
 	var row := HBoxContainer.new()
+	row.custom_minimum_size = Vector2(460, 42)
+	row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_theme_constant_override("separation", 6)
 
-	var lbl := Label.new()
-	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl.text = "%s (x%d)" % [item_name, qty]
-	lbl.clip_text = true
-	lbl.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	row.add_child(lbl)
+	var use_btn := Button.new()
+	use_btn.text = item_name
+	use_btn.custom_minimum_size = Vector2(390, 42)
+	use_btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	use_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	use_btn.clip_text = true
+	use_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	var captured_id: String = item_id
+	var captured_data: ItemData = item
+	use_btn.pressed.connect(func(): _on_use_consumable(captured_id, captured_data))
+	row.add_child(use_btn)
+
+	var qty_label := Label.new()
+	qty_label.text = "x%d" % qty
+	qty_label.custom_minimum_size = Vector2(46, 42)
+	qty_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	qty_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	qty_label.add_theme_font_size_override("font_size", 14)
+	qty_label.add_theme_color_override("font_color", Color(0.9, 0.88, 0.78))
+	row.add_child(qty_label)
 	return row
+
+
+func _on_use_consumable(item_id: String, item: ItemData) -> void:
+	if combat_ref == null or item == null:
+		return
+	if int(combat_ref.get("state")) != 0:  # not AWAITING_PLAYER
+		return
+	var ri: Node = get_node_or_null("/root/RunInventory")
+	if ri == null:
+		return
+	# `combat_ref` is the CombatManager (see CombatScene _ready).
+	if combat_ref.has_method("player_use_consumable_item"):
+		if combat_ref.call("player_use_consumable_item", item, ri):
+			_hide_items_popup()
 
 
 func _hide_items_popup() -> void:
@@ -521,7 +747,11 @@ func _on_enemy_selected(enemy) -> void:
 	if sk == null:
 		_set_action_bar_disabled(false)
 		return
-	combat_ref.call("player_execute_skill", sk, enemy)
+	_set_action_bar_disabled(true)
+	if int(combat_ref.get("state")) == 3:  # AWAITING_ALLY
+		combat_ref.call("ally_execute_skill", sk, enemy)
+	else:
+		combat_ref.call("player_execute_skill", sk, enemy)
 
 
 func _on_target_back_pressed() -> void:
@@ -532,9 +762,12 @@ func _on_target_back_pressed() -> void:
 
 
 func _on_player_turn() -> void:
+	_active_actor_ref = player_ref
 	_enemy_turn_context = false
 	_set_action_bar_disabled(false)
 	_update_turn_label()
+	_update_active_actor_bar()
+	_update_ally_panel()
 	target_popup.visible = false
 	_hide_items_popup()
 	pending_skill = null
@@ -556,6 +789,30 @@ func _on_enemy_turn() -> void:
 		skill_drawer.visible = false
 
 
+func _on_ally_turn(ally) -> void:
+	_active_actor_ref = ally
+	_enemy_turn_context = false
+	_update_turn_label()
+	_update_active_actor_bar()
+	_update_ally_panel()
+	_set_action_bar_disabled(false)
+	items_btn.disabled = true
+	focus_btn.disabled = true
+	block_btn.disabled = true
+	target_popup.visible = false
+	_hide_items_popup()
+	pending_skill = null
+	if skill_drawer.visible or _drawer_open:
+		_drawer_open = false
+		skill_scroll.custom_minimum_size.y = 0.0
+		skill_drawer.visible = false
+
+
+func _on_ally_turn_ended() -> void:
+	_active_actor_ref = player_ref
+	_update_active_actor_bar()
+
+
 func _on_combat_ended(_player_won: bool) -> void:
 	_set_action_bar_disabled(true)
 	target_popup.visible = false
@@ -564,13 +821,179 @@ func _on_combat_ended(_player_won: bool) -> void:
 		skill_drawer.visible = false
 		skill_scroll.custom_minimum_size.y = 0.0
 		_drawer_open = false
+	if _log_panel:
+		_combat_log_open = false
+		_log_panel.visible = false
+		_log_toggle.text = "Log"
+
+
+func _build_keybind_settings_ui() -> void:
+	var dock := VBoxContainer.new()
+	dock.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	dock.anchor_left = 1.0
+	dock.anchor_right = 1.0
+	dock.anchor_top = 0.0
+	dock.anchor_bottom = 0.0
+	dock.offset_left = -370.0
+	dock.offset_right = -304.0
+	dock.offset_top = 8.0
+	dock.offset_bottom = 102.0
+	dock.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	dock.add_theme_constant_override("separation", 4)
+	$Root.add_child(dock)
+
+	_keybind_toggle = Button.new()
+	_keybind_toggle.text = "Keys"
+	_keybind_toggle.tooltip_text = "Toggle keybind settings"
+	_keybind_toggle.custom_minimum_size = Vector2(58, 30)
+	_keybind_toggle.flat = true
+	_keybind_toggle.pressed.connect(_on_keybind_toggle_pressed)
+	dock.add_child(_keybind_toggle)
+
+	_keybind_panel = PanelContainer.new()
+	_keybind_panel.visible = false
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.09, 0.11, 0.94)
+	style.set_border_width_all(1)
+	style.border_color = Color(0.28, 0.32, 0.38, 1.0)
+	style.set_corner_radius_all(6)
+	style.content_margin_left = 8
+	style.content_margin_right = 8
+	style.content_margin_top = 6
+	style.content_margin_bottom = 6
+	_keybind_panel.add_theme_stylebox_override("panel", style)
+	dock.add_child(_keybind_panel)
+
+	var panel_v := VBoxContainer.new()
+	panel_v.add_theme_constant_override("separation", 4)
+	_keybind_panel.add_child(panel_v)
+
+	_keybind_checkbox = CheckBox.new()
+	_keybind_checkbox.text = "Enable 1-4"
+	_keybind_checkbox.button_pressed = _keybinds_enabled
+	_keybind_checkbox.toggled.connect(_on_keybinds_toggled)
+	panel_v.add_child(_keybind_checkbox)
+
+	var help := Label.new()
+	help.text = "1 Fight/Strike\nAttack menu: 2 Stab, 3 Double, 4 Devastate\nOutside: 2 Items, 3 Focus, 4 Block"
+	help.add_theme_font_size_override("font_size", 11)
+	help.add_theme_color_override("font_color", Color(0.84, 0.84, 0.82))
+	panel_v.add_child(help)
+
+
+func _on_keybind_toggle_pressed() -> void:
+	if _keybind_panel:
+		_keybind_panel.visible = not _keybind_panel.visible
+
+
+func _on_keybinds_toggled(enabled: bool) -> void:
+	_keybinds_enabled = enabled
+
+
+func _build_combat_log_ui() -> void:
+	var dock := Control.new()
+	dock.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dock.set_anchors_preset(Control.PRESET_FULL_RECT)
+	dock.anchor_left = 0.0
+	dock.anchor_top = 0.0
+	dock.anchor_right = 1.0
+	dock.anchor_bottom = 1.0
+	dock.offset_left = 0.0
+	dock.offset_top = 0.0
+	dock.offset_right = 0.0
+	dock.offset_bottom = 0.0
+	$Root.add_child(dock)
+
+	var col := VBoxContainer.new()
+	col.mouse_filter = Control.MOUSE_FILTER_STOP
+	col.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	col.anchor_left = 1.0
+	col.anchor_right = 1.0
+	col.anchor_top = 0.0
+	col.anchor_bottom = 0.0
+	col.offset_left = -292.0
+	col.offset_right = -10.0
+	col.offset_top = 8.0
+	col.offset_bottom = 300.0
+	col.add_theme_constant_override("separation", 6)
+	col.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	dock.add_child(col)
+
+	_log_toggle = Button.new()
+	_log_toggle.text = "Log"
+	_log_toggle.tooltip_text = "Open or close the combat log"
+	_log_toggle.custom_minimum_size = Vector2(52, 30)
+	_log_toggle.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_log_toggle.flat = true
+	_log_toggle.pressed.connect(_on_log_toggle_pressed)
+	col.add_child(_log_toggle)
+
+	_log_panel = PanelContainer.new()
+	_log_panel.visible = false
+	_log_panel.custom_minimum_size = Vector2(280, 260)
+	var pstyle := StyleBoxFlat.new()
+	pstyle.bg_color = Color(0.08, 0.09, 0.11, 0.94)
+	pstyle.set_corner_radius_all(6)
+	pstyle.set_border_width_all(1)
+	pstyle.border_color = Color(0.28, 0.32, 0.38, 1.0)
+	_log_panel.add_theme_stylebox_override("panel", pstyle)
+
+	var pm := MarginContainer.new()
+	pm.add_theme_constant_override("margin_left", 8)
+	pm.add_theme_constant_override("margin_right", 8)
+	pm.add_theme_constant_override("margin_top", 6)
+	pm.add_theme_constant_override("margin_bottom", 6)
+	_log_panel.add_child(pm)
+
+	_log_text = TextEdit.new()
+	_log_text.editable = false
+	_log_text.context_menu_enabled = false
+	_log_text.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	_log_text.scroll_fit_content_height = false
+	_log_text.custom_minimum_size = Vector2(0, 232)
+	_log_text.add_theme_font_size_override("font_size", 13)
+	var te_bg := StyleBoxFlat.new()
+	te_bg.bg_color = Color(0.05, 0.055, 0.07, 1.0)
+	te_bg.set_corner_radius_all(4)
+	_log_text.add_theme_stylebox_override("normal", te_bg)
+	_log_text.add_theme_color_override("font_color", Color(0.88, 0.86, 0.82))
+	pm.add_child(_log_text)
+	col.add_child(_log_panel)
+
+	_log_text.text = ""
+
+
+func _on_log_toggle_pressed() -> void:
+	_combat_log_open = not _combat_log_open
+	_log_panel.visible = _combat_log_open
+	_log_toggle.text = "Hide" if _combat_log_open else "Log"
+
+
+func _on_combat_log_message(msg: String) -> void:
+	if _log_text == null:
+		return
+	var line: String = String(msg)
+	if _log_text.text.is_empty():
+		_log_text.text = line
+	else:
+		_log_text.text += "\n" + line
+	_scroll_combat_log_to_end.call_deferred()
+
+
+func _scroll_combat_log_to_end() -> void:
+	if _log_text == null:
+		return
+	var sb: ScrollBar = _log_text.get_v_scroll_bar()
+	if sb:
+		_log_text.scroll_vertical = int(sb.max_value)
 
 
 func _set_action_bar_disabled(val: bool) -> void:
 	fight_btn.disabled = val
-	items_btn.disabled = val
-	focus_btn.disabled = val
-	block_btn.disabled = val
+	var ally_turn := combat_ref != null and int(combat_ref.get("state")) == 3
+	items_btn.disabled = val or ally_turn
+	focus_btn.disabled = val or ally_turn
+	block_btn.disabled = val or ally_turn
 
 
 func _on_action_banner(text: String) -> void:

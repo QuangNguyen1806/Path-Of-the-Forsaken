@@ -84,6 +84,7 @@ func _ready() -> void:
 
 	_em = get_node_or_null("/root/EncounterManager")
 	_run_inventory = get_node_or_null("/root/RunInventory")
+	_apply_stats_text_style()
 
 	_populate_equipment_slots()
 	_connect_inventory_signals()
@@ -211,6 +212,13 @@ func _get_effective_max_hp() -> int:
 	return base
 
 
+func _apply_stats_text_style() -> void:
+	var labels: Array[Label] = [line_hp, line_energy, line_level, line_str, line_con]
+	for label in labels:
+		label.add_theme_color_override("font_color", Color.BLACK)
+	line_level.add_theme_font_size_override("font_size", 17)
+
+
 func _refresh_labels() -> void:
 	if not _em:
 		encounter_label.text = "Next: —"
@@ -236,7 +244,7 @@ func _refresh_labels() -> void:
 
 	var xp_next: int = _em.xp_to_next_level()
 	var xp_note: String = "%d XP to next" % xp_next if xp_next > 0 else "MAX"
-	line_level.text = "Level: %d  (%s)  Gold: %d" % [_em.player_level, xp_note, _em.player_gold]
+	line_level.text = "Level: %d  (%s)    GOLD: %d" % [_em.player_level, xp_note, _em.player_gold]
 
 	line_str.text = "STR: %d (+%d gear)  Damage: %d" % [total_str, int(bonuses.get("str_bonus", 0)), total_str * 2]
 	line_con.text = "CON: %d (+%d gear)  Max HP bonus: +%d" % [total_con, int(bonuses.get("con_bonus", 0)), int(bonuses.get("max_hp_bonus", 0))]
@@ -508,11 +516,8 @@ func _on_search_changed(_new_text: String) -> void:
 	_refresh_craft_list()
 
 
-func _on_loot_received(summary_text: String) -> void:
-	heal_popup.text = summary_text
-	heal_popup.modulate.a = 1.0
-	heal_popup.visible = true
-	_fade_out_popup()
+func _on_loot_received(_summary_text: String) -> void:
+	# Loot summary toast is handled globally by LootToast autoload.
 	_refresh_inspect_panel()
 
 

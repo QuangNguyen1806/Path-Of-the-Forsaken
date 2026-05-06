@@ -1,0 +1,15 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "minor_healing_potion"
+display_name = "Minor Healing Potion"
+description = "A glass vial of red salve. Drink in battle to patch wounds."
+item_kind = 2
+equip_slot = 0
+rarity = 0
+heal_flat = 12
+heal_percent_of_max = 0.08
+tags = PackedStringArray("consumable", "potion")

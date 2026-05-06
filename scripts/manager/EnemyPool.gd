@@ -190,3 +190,84 @@ static func _boss_pool() -> Array:
 			"xp": 100, "gold": 60, "sprite_type": "boss"
 		},
 	]
+
+
+# Route / scripted events: return team template dicts (same shape as pick_team entries).
+static func templates_for_route_event(key: String) -> Array:
+	var e: Array = _easy_pool()
+	var m: Array = _medium_pool()
+	var h: Array = _hard_pool()
+	var out: Array = []
+	match key:
+		"goblin", "goblin_scout":
+			out.append(e[2])
+		"wolf":
+			out.append(e[5])
+		"spider", "cave_spider":
+			out.append(e[3])
+		"bandit", "thug", "bandit_thug":
+			out.append(e[0])
+		"archer", "bandit_archer":
+			out.append(e[1])
+		"pair_bandits":
+			out.append(e[0])
+			out.append(e[1])
+		"orc", "orc_warrior":
+			out.append(m[0])
+		"mage", "dark_mage":
+			out.append(m[1])
+		"troll", "troll_brawler":
+			out.append(m[2])
+		"rock_golem":
+			out.append(m[3])
+		"shaman", "goblin_shaman":
+			out.append(m[4])
+		"swamp_witch", "witch":
+			out.append(m[5])
+		"giant_spider":
+			out.append(m[6])
+		"beast_pair":
+			out.append(e[5])
+			out.append(e[3])
+		"death_knight", "knight_duo":
+			out.append(h[0])
+		"assassin", "shadow":
+			out.append(h[1])
+		"colossus", "bone_giant":
+			out.append(h[2])
+		"stone_titan", "stone_golem":
+			out.append(h[3])
+		"orc_warchief":
+			out.append(h[4])
+		"vampire", "vamp":
+			out.append(h[5])
+		"haunted_undead", "skeleton", "sentry":
+			out.append(e[4])
+		"mini_rival", "adventurer", "rival":
+			out.append(h[1])
+		"guards", "enforcer_duo":
+			out.append(m[0])
+			out.append(e[0])
+		"ambush", "strange_man":
+			out.append(m[0])
+		"boss_lite", "hunter":
+			out.append(h[0])
+		"forest_default", "wraith", "wisp":
+			if e.size() > 4:
+				out.append(e[4])
+		"forest_soft":
+			return pick_team_for_encounter(0)
+		"forest_medium":
+			return pick_team_for_encounter(2)
+		"forest_hard":
+			return pick_team_for_encounter(5)
+		_:
+			return pick_team_for_encounter(1)
+	# Some keys fall through to pick_team; ensure we have enemies
+	if out.is_empty():
+		return pick_team_for_encounter(1)
+	# Return deep copy so skills arrays are not shared across spawns
+	var copy: Array = []
+	for t in out:
+		copy.append(t.duplicate(true))
+	return copy

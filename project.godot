@@ -19,6 +19,7 @@ config/icon="res://icon.svg"
 
 EncounterManager="*uid://6l4yh0pooavl"
 RunInventory="*res://scripts/manager/RunInventory.gd"
+LootToast="*res://scripts/ui/LootToast.gd"
 Enemies="*uid://blbaa1clk7u1k"
 Combat="*uid://bgsnefupgxpyx"
 

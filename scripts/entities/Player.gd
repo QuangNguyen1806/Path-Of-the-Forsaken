@@ -7,19 +7,24 @@ var gold: int = 0
 
 func setup() -> void:
 	super()
-	entity_name = "Knight"
+	var em: Node = get_node_or_null("/root/EncounterManager")
+	entity_name = String(em.get("player_class")) if em else "Knight"
 	_load_skills()
 
 func _load_skills() -> void:
-	# Load all Knight skill resources
+	skills.clear()
 	# .duplicate() is required so each entity gets its own cooldown_current
 	# — Godot caches Resources, so load() returns the same object every time.
-	var paths = [
+	var paths: Array[String] = [
 		"res://resources/skills/strike.tres",
 		"res://resources/skills/stab.tres",
-		"res://resources/skills/double_trouble.tres",
-		"res://resources/skills/devastating_strike.tres",
 	]
+	if entity_name == "Commander":
+		paths.append("res://resources/skills/summon_servant.tres")
+		paths.append("res://resources/skills/summon_prospective_knight.tres")
+	else:
+		paths.append("res://resources/skills/double_trouble.tres")
+		paths.append("res://resources/skills/devastating_strike.tres")
 	for path in paths:
 		if ResourceLoader.exists(path):
 			skills.append(load(path).duplicate())

@@ -4,6 +4,7 @@ extends Resource
 enum ItemKind {
 	EQUIPMENT,
 	MATERIAL,
+	CONSUMABLE,
 }
 
 enum EquipSlot {
@@ -45,6 +46,10 @@ enum Rarity {
 # Optional metadata for crafting / item tags.
 @export var tags: PackedStringArray = []
 
+# Consumables — used in combat from the Items menu. Flat heal, then % of max HP.
+@export var heal_flat: int = 0
+@export var heal_percent_of_max: float = 0.0
+
 
 func is_equipment() -> bool:
 	return item_kind == ItemKind.EQUIPMENT
@@ -52,3 +57,7 @@ func is_equipment() -> bool:
 
 func is_material() -> bool:
 	return item_kind == ItemKind.MATERIAL
+
+
+func is_consumable() -> bool:
+	return item_kind == ItemKind.CONSUMABLE
