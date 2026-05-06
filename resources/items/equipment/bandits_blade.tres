@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "bandits_blade"
+display_name = "Bandit's Blade"
+description = "A stolen edge reforged into a decisive execution weapon."
+item_kind = 0
+equip_slot = 5
+rarity = 2
+str_bonus = 3
+base_damage_bonus = 4
+block_chance_bonus = 0.01
+tags = PackedStringArray("boss_craft", "bandit", "weapon")

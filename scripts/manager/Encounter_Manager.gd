@@ -5,7 +5,9 @@
 class_name Encounter_Manager
 extends Node
 
-const TOTAL_ENCOUNTERS: int = 7
+const TOTAL_ENCOUNTERS: int = 9
+const ACT_COUNT: int = 3
+const ENCOUNTERS_PER_ACT: Array[int] = [3, 3, 3]
 
 const XP_TO_LEVEL: Array = [0, 0, 7, 15, 25, 35, 50, 70, 90, 120, 150]
 
@@ -19,10 +21,19 @@ var player_con:        int = 0
 var player_power:      int = 0
 var unspent_points:    int = 0
 var player_class:      String = "Knight"
+var current_act: int = 1
+var encounters_in_act: int = 0
+var pending_boss_event_id: String = ""
+var _last_selected_was_boss: bool = false
+var fast_mode_enabled: bool = false
+var run_flags: Dictionary = {}
+var run_counters: Dictionary = {}
+var seen_checks: Dictionary = {}
+var seen_event_counts: Dictionary = {}
 
 # ── Route / event / shop (post-camp flow) ─────────────────────────────────────
 const SEEN_NOT_PICKED_MULT: float = 0.35
-const ROUTE_OFFER_SIZE: int = 2
+const ROUTE_OFFER_SIZE: int = 3
 const ROUTE_SCENE_PATH: String = "res://scenes/routes/RouteScene.tscn"
 const EVENT_SCENE_PATH: String = "res://scenes/events/EventScene.tscn"
 const SHOP_SCENE_PATH: String = "res://scenes/shop/ShopScene.tscn"
@@ -38,6 +49,8 @@ var active_event_step_id: String = ""
 
 ## Optional enemy team for the *next* combat (after an event/shop). Consumed in CombatScene.
 var event_combat_override: Array = []
+var event_combat_config: Dictionary = {}
+var current_battle_mod: String = ""
 
 ## Shop opened from an event; consumed by ShopScene.
 var pending_shop_listings: Array[Dictionary] = []
@@ -68,6 +81,16 @@ func start_run() -> void:
 	player_power      = 0
 	unspent_points    = 0
 	player_class      = "Knight"
+	current_act = 1
+	encounters_in_act = 0
+	pending_boss_event_id = ""
+	_last_selected_was_boss = false
+	run_flags.clear()
+	run_counters.clear()
+	seen_checks.clear()
+	seen_event_counts.clear()
+	current_battle_mod = ""
+	event_combat_config.clear()
 	_clear_route_and_event_state()
 	var run_inventory: Node = get_node_or_null("/root/RunInventory")
 	if run_inventory:
@@ -79,6 +102,12 @@ func next_encounter_or_camp() -> void:
 	print("[EncounterManager] next_encounter_or_camp() called")
 	print("[EncounterManager] current_encounter BEFORE increment = ", current_encounter)
 	current_encounter += 1
+	encounters_in_act += 1
+	if _last_selected_was_boss:
+		_advance_act_after_boss()
+	elif pending_boss_event_id.is_empty() and encounters_in_act >= get_encounters_required_for_current_act():
+		pending_boss_event_id = EventLibrary.get_act_boss_event_id(current_act)
+	_last_selected_was_boss = false
 	print("[EncounterManager] current_encounter AFTER increment = ", current_encounter)
 	print("[EncounterManager] TOTAL_ENCOUNTERS = ", TOTAL_ENCOUNTERS)
 
@@ -101,10 +130,12 @@ func _clear_route_and_event_state() -> void:
 	active_event_id = ""
 	active_event_step_id = ""
 	event_combat_override.clear()
+	event_combat_config.clear()
 	pending_shop_listings.clear()
 	pending_shop_fight_key = ""
 	pending_shop_title = "Shop"
 	pending_shop_bg_path = "res://resources/assets/background/bg_shop.png"
+	current_battle_mod = ""
 
 
 func _go_to_route() -> void:
@@ -129,10 +160,22 @@ func sample_route_offer() -> Array[Dictionary]:
 		}
 	)
 	var pool: Array = EventLibrary.get_forest_pool()
+	if not pending_boss_event_id.is_empty():
+		for entry in pool:
+			if String((entry as Dictionary).get("event_id", "")) == pending_boss_event_id:
+				EventDebug.log("RoutePool", "mandatory boss offer", {"event_id": pending_boss_event_id})
+				return [entry]
 	var eligible: Array[Dictionary] = []
 	for entry in pool:
 		var eid: String = String(entry.get("event_id", ""))
 		if eid.is_empty():
+			continue
+		if bool(entry.get("is_boss", false)):
+			continue
+		if int(entry.get("act", 1)) != current_act:
+			continue
+		var required_flag: String = String(entry.get("requires_flag", ""))
+		if not required_flag.is_empty() and not has_flag(required_flag):
 			continue
 		if eid in picked_route_event_ids and not _is_repeatable_route_event(eid):
 			continue
@@ -143,6 +186,12 @@ func sample_route_offer() -> Array[Dictionary]:
 		var seen_penalty: bool = eid in seen_not_picked_ids
 		if seen_penalty:
 			w0 *= SEEN_NOT_PICKED_MULT
+		var relic_stress: int = get_counter("relic_stress")
+		if relic_stress > 0:
+			if String(entry.get("arc_id", "")) == "relic_arc":
+				w0 *= 1.0 + (0.12 * float(relic_stress))
+			if eid in ["evt_haunted", "evt_boss_haunted"]:
+				w0 *= 1.0 + (0.08 * float(relic_stress))
 		var row: Dictionary = (entry as Dictionary).duplicate()
 		row["_eff_weight"] = w0
 		eligible.append(row)
@@ -207,7 +256,12 @@ func commit_route_selection(offered_event_ids: Array[String], picked_event_id: S
 		seen_not_picked_ids.erase(picked_event_id)
 	if not _is_repeatable_route_event(picked_event_id) and not picked_event_id in picked_route_event_ids:
 		picked_route_event_ids.append(picked_event_id)
+	var selected_meta: Dictionary = EventLibrary.get_route_meta(picked_event_id)
+	_last_selected_was_boss = bool(selected_meta.get("is_boss", false))
+	if _last_selected_was_boss:
+		pending_boss_event_id = ""
 	active_event_id = picked_event_id
+	seen_event_counts[picked_event_id] = int(seen_event_counts.get(picked_event_id, 0)) + 1
 	var data: Dictionary = EventLibrary.get_event_data(picked_event_id)
 	active_event_step_id = String(data.get("start", "start"))
 	EventDebug.log(
@@ -232,15 +286,26 @@ func go_to_event_scene() -> void:
 
 
 func _is_repeatable_route_event(event_id: String) -> bool:
-	return event_id in ["evt_taco_stand", "evt_potion_store"]
+	var meta: Dictionary = EventLibrary.get_route_meta(event_id)
+	if bool(meta.get("once_per_run", false)):
+		return false
+	return String(meta.get("category", "")) == "shop"
 
 
 ## Set enemy templates for the next combat (cleared after read in CombatScene).
 func set_next_combat_override(templates: Array) -> void:
 	event_combat_override = templates
+	event_combat_config = {"team": templates, "template": "default", "hazard": String(current_battle_mod)}
 
 
 func take_event_combat_override() -> Array:
+	if not event_combat_config.is_empty():
+		var team: Array = event_combat_config.get("team", [])
+		var old_cfg: Dictionary = event_combat_config.duplicate(true)
+		event_combat_config.clear()
+		current_battle_mod = ""
+		EventDebug.log("CombatSpawn", "take_event_combat_override from config", old_cfg)
+		return team
 	var t: Array = event_combat_override
 	event_combat_override = []
 	if t.size() > 0:
@@ -251,6 +316,16 @@ func take_event_combat_override() -> Array:
 	else:
 		EventDebug.log("CombatSpawn", "take_event_combat_override (empty — use default encounter table)")
 	return t
+
+
+func take_encounter_config() -> Dictionary:
+	if event_combat_config.is_empty():
+		return {}
+	var cfg: Dictionary = event_combat_config.duplicate(true)
+	event_combat_config.clear()
+	current_battle_mod = ""
+	EventDebug.log("CombatSpawn", "take_encounter_config (consumed)", cfg)
+	return cfg
 
 
 func begin_event_shop(
@@ -284,11 +359,9 @@ func begin_event_shop(
 func finish_shop_and_go_to_combat() -> void:
 	EventDebug.log("Shop", "finish_shop_and_go_to_combat (leaving shop)")
 	if not pending_shop_fight_key.is_empty():
-		event_combat_override = EnemyPool.templates_for_route_event(pending_shop_fight_key)
-		var nm: PackedStringArray = []
-		for tmpl2 in event_combat_override:
-			nm.append(String((tmpl2 as Dictionary).get("name", "?")))
-		EventDebug.log("Shop", "next combat override from post_shop_fight", {"key": pending_shop_fight_key, "enemies": nm})
+		event_combat_config = EnemyPool.config_for_route_event(pending_shop_fight_key, current_battle_mod)
+		event_combat_override = event_combat_config.get("team", [])
+		EventDebug.log("Shop", "next combat override from post_shop_fight", {"key": pending_shop_fight_key, "config": event_combat_config})
 	else:
 		EventDebug.log("Shop", "post_shop_fight_key empty — next combat uses default encounter roll (no override)")
 	pending_shop_listings.clear()
@@ -314,13 +387,13 @@ func get_effective_max_hp_for_run() -> int:
 func finish_event_to_combat(fight_key: String) -> void:
 	EventDebug.log("Encounter", "finish_event_to_combat", {"fight_key": fight_key})
 	if not fight_key.is_empty():
-		event_combat_override = EnemyPool.templates_for_route_event(fight_key)
-		var nm2: PackedStringArray = []
-		for tmpl3 in event_combat_override:
-			nm2.append(String((tmpl3 as Dictionary).get("name", "?")))
-		EventDebug.log("Encounter", "event_combat_override set", {"enemies": nm2})
+		event_combat_config = EnemyPool.config_for_route_event(fight_key, current_battle_mod)
+		event_combat_override = event_combat_config.get("team", [])
+		EventDebug.log("Encounter", "event_combat_override set", {"config": event_combat_config})
 	else:
 		EventDebug.log("Encounter", "fight_key empty — no override; combat uses encounter index only")
+		event_combat_override.clear()
+		event_combat_config.clear()
 	_go_to_combat()
 
 # ── XP / Leveling ──────────────────────────────────────────────────────────────
@@ -351,7 +424,7 @@ func xp_to_next_level() -> int:
 # ── Scene transitions ──────────────────────────────────────────────────────────
 
 func _go_to_combat() -> void:
-	if current_encounter >= TOTAL_ENCOUNTERS and event_combat_override.is_empty():
+	if current_encounter >= TOTAL_ENCOUNTERS and event_combat_override.is_empty() and event_combat_config.is_empty():
 		EventDebug.log("CombatTransition", "_go_to_combat blocked after final encounter → victory")
 		_go_to_victory()
 		return
@@ -425,9 +498,110 @@ func restore_player_state(player) -> void:
 	print("[EncounterManager] Player restored → current_hp=", player.current_hp, " gold=", player.gold, " level=", player.level)
 
 func is_boss_encounter() -> bool:
-	return current_encounter == TOTAL_ENCOUNTERS - 1
+	return _last_selected_was_boss or not pending_boss_event_id.is_empty()
 
 func get_encounter_label() -> String:
-	if is_boss_encounter():
-		return "BOSS ENCOUNTER"
-	return "Encounter %d / %d" % [current_encounter + 1, TOTAL_ENCOUNTERS]
+	return get_act_progress_label()
+
+
+func get_encounters_required_for_current_act() -> int:
+	var idx: int = clampi(current_act - 1, 0, ENCOUNTERS_PER_ACT.size() - 1)
+	return ENCOUNTERS_PER_ACT[idx]
+
+
+func get_act_progress_label() -> String:
+	var req: int = get_encounters_required_for_current_act()
+	var now: int = mini(encounters_in_act + 1, req)
+	var act_roman: PackedStringArray = ["I", "II", "III"]
+	var rn: String = act_roman[clampi(current_act - 1, 0, act_roman.size() - 1)]
+	return "Act %s (%d/%d)" % [rn, now, req]
+
+
+func get_forest_corner_label() -> String:
+	return "Forest - %s" % get_act_progress_label()
+
+
+func _advance_act_after_boss() -> void:
+	var max_hp: int = get_effective_max_hp_for_run()
+	var hp_now: int = player_hp_carry if player_hp_carry >= 0 else max_hp
+	var heal_amt: int = maxi(1, int(round(float(max_hp) * 0.15)))
+	player_hp_carry = mini(max_hp, hp_now + heal_amt)
+	if current_act < ACT_COUNT:
+		current_act += 1
+	encounters_in_act = 0
+	pending_boss_event_id = ""
+	EventDebug.log("Act", "advanced after boss", {"current_act": current_act, "post_boss_heal": heal_amt, "hp_now": player_hp_carry, "max_hp": max_hp})
+
+
+func set_flag(flag: String) -> void:
+	if flag.is_empty():
+		return
+	run_flags[flag] = true
+	EventDebug.log("Flags", "set_flag", flag)
+
+
+func clear_flag(flag: String) -> void:
+	if run_flags.has(flag):
+		run_flags.erase(flag)
+		EventDebug.log("Flags", "clear_flag", flag)
+
+
+func has_flag(flag: String) -> bool:
+	return run_flags.has(flag)
+
+
+func increment_counter(key: String, delta: int = 1) -> int:
+	if key.is_empty():
+		return 0
+	var now: int = int(run_counters.get(key, 0)) + delta
+	run_counters[key] = now
+	EventDebug.log("Counters", "increment", {"key": key, "delta": delta, "value": now})
+	return now
+
+
+func get_counter(key: String) -> int:
+	return int(run_counters.get(key, 0))
+
+
+func set_current_battle_mod(mod_id: String) -> void:
+	match mod_id:
+		"wards_active":
+			current_battle_mod = "ward"
+		"muddy_ground":
+			current_battle_mod = "thorns"
+		_:
+			current_battle_mod = mod_id
+	EventDebug.log("BattleMod", "set_current_battle_mod", mod_id)
+
+
+func note_seen_check(event_id: String, check_kind: String, threshold: int, passed: bool) -> void:
+	if event_id.is_empty() or check_kind.is_empty():
+		return
+	var key: String = "%s:%s:%d" % [event_id, check_kind, threshold]
+	seen_checks[key] = {"event_id": event_id, "check": check_kind, "threshold": threshold, "passed": passed}
+
+
+func get_known_checks_hint() -> String:
+	if seen_checks.is_empty():
+		return "Rumors: STR 4 and CON 3 open some paths."
+	var lines: PackedStringArray = []
+	for v in seen_checks.values():
+		lines.append("%s %d" % [String(v.get("check", "")), int(v.get("threshold", 0))])
+	if lines.is_empty():
+		return "Rumors: STR 4 and CON 3 open some paths."
+	return "Known checks: %s" % ", ".join(lines)
+
+
+func get_event_seen_count(event_id: String) -> int:
+	return int(seen_event_counts.get(event_id, 0))
+
+
+func get_run_debug_snapshot() -> Dictionary:
+	return {
+		"act": current_act,
+		"encounters_in_act": encounters_in_act,
+		"encounters_required": get_encounters_required_for_current_act(),
+		"pending_boss_event_id": pending_boss_event_id,
+		"run_flags": run_flags.duplicate(true),
+		"run_counters": run_counters.duplicate(true),
+	}

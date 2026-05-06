@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "haunted_blade"
+display_name = "Haunted Blade"
+description = "A mourning steel edge that drinks fear and leaves frostbite scars."
+item_kind = 0
+equip_slot = 5
+rarity = 3
+str_bonus = 2
+base_damage_bonus = 5
+block_chance_bonus = 0.02
+tags = PackedStringArray("boss_craft", "haunted", "weapon")

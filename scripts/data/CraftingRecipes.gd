@@ -42,6 +42,51 @@ const RECIPES := [
 		"display_name": "Fey Quiver",
 		"requirements": {"pyrrhite_shard": 2, "bandit_cloth": 2},
 	},
+	{
+		"item_id": "bandits_blade",
+		"display_name": "Bandit's Blade",
+		"requirements": {"bandit_soul": 1},
+	},
+	{
+		"item_id": "bandits_chestpiece",
+		"display_name": "Bandit's Chestpiece",
+		"requirements": {"bandit_soul": 1},
+	},
+	{
+		"item_id": "bandits_necklace_charm",
+		"display_name": "Bandit's Necklace Charm",
+		"requirements": {"bandit_soul": 1},
+	},
+	{
+		"item_id": "haunted_blade",
+		"display_name": "Haunted Blade",
+		"requirements": {"haunted_soul": 1},
+	},
+	{
+		"item_id": "haunted_chestpiece",
+		"display_name": "Haunted Chestpiece",
+		"requirements": {"haunted_soul": 1},
+	},
+	{
+		"item_id": "haunted_necklace_charm",
+		"display_name": "Haunted Necklace Charm",
+		"requirements": {"haunted_soul": 1},
+	},
+	{
+		"item_id": "strange_blade",
+		"display_name": "Strange Blade",
+		"requirements": {"strange_soul": 1},
+	},
+	{
+		"item_id": "strange_chestpiece",
+		"display_name": "Strange Chestpiece",
+		"requirements": {"strange_soul": 1},
+	},
+	{
+		"item_id": "strange_necklace_charm",
+		"display_name": "Strange Necklace Charm",
+		"requirements": {"strange_soul": 1},
+	},
 ]
 
 

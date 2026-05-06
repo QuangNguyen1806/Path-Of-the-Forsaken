@@ -51,7 +51,7 @@ func _ready() -> void:
 	title_box.add_theme_constant_override("separation", 6)
 	top.add_child(title_box)
 	var title := Label.new()
-	title.text = "Where To Next?"
+	title.text = "Where To Next?  (%s)" % _em.get_act_progress_label()
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", Color(0.92, 0.9, 0.86))
@@ -60,7 +60,7 @@ func _ready() -> void:
 	spacer_r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(spacer_r)
 	var corner_forest := Label.new()
-	corner_forest.text = "Forest (%s)" % _em.get_encounter_label()
+	corner_forest.text = _em.get_forest_corner_label()
 	corner_forest.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	corner_forest.add_theme_font_size_override("font_size", 15)
 	corner_forest.add_theme_color_override("font_color", Color(0.9, 0.88, 0.82))
@@ -140,6 +140,25 @@ func _make_route_card(entry: Dictionary, card_index: int) -> Control:
 	title0.add_theme_font_size_override("font_size", 20)
 	title0.add_theme_color_override("font_color", Color(0.96, 0.95, 0.92))
 	v.add_child(title0)
+	var tag := Label.new()
+	var category: String = String(entry.get("category", "story"))
+	tag.text = "%s - %s" % [category.capitalize(), _risk_blurb_for_category(category)]
+	tag.add_theme_font_size_override("font_size", 12)
+	tag.add_theme_color_override("font_color", Color(0.82, 0.86, 0.9))
+	v.add_child(tag)
+	var checks := EventLibrary.get_event_checks(String(entry.get("event_id", "")))
+	var met: PackedStringArray = []
+	for c in checks:
+		var check_kind: String = String((c as Dictionary).get("check", ""))
+		var threshold: int = int((c as Dictionary).get("threshold", 0))
+		if _player_meets_check(check_kind, threshold):
+			met.append("%s %d ready" % [check_kind, threshold])
+	if not met.is_empty():
+		var check_lbl := Label.new()
+		check_lbl.text = "Checks: %s" % ", ".join(met)
+		check_lbl.add_theme_font_size_override("font_size", 11)
+		check_lbl.add_theme_color_override("font_color", Color(0.68, 0.9, 0.66))
+		v.add_child(check_lbl)
 	var preview_panel := PanelContainer.new()
 	preview_panel.custom_minimum_size = Vector2(0, 148)
 	preview_panel.clip_contents = true
@@ -198,3 +217,31 @@ func _on_card_chosen(offered_ids: Array, picked: String) -> void:
 		oa.append(String(s))
 	_em.commit_route_selection(oa, picked)
 	_em.go_to_event_scene()
+
+
+func _risk_blurb_for_category(category: String) -> String:
+	match category:
+		"shop":
+			return "low risk"
+		"scavenge":
+			return "medium risk"
+		"risk":
+			return "high variance"
+		"rest":
+			return "recovery tradeoff"
+		"boss":
+			return "mandatory challenge"
+		_:
+			return "unknown risk"
+
+
+func _player_meets_check(kind: String, threshold: int) -> bool:
+	if _em == null:
+		return false
+	match kind:
+		"STR":
+			return int(_em.player_power) >= threshold
+		"CON":
+			return int(_em.player_con) >= threshold
+		_:
+			return false

@@ -58,6 +58,7 @@ const BAR_BG := Color(0.12, 0.12, 0.14, 1.0)
 @onready var target_back_btn: Button = $Root/EnemyTargetPopup/VBox/BackButton
 
 var _encounter_label: Label
+var _encounter_meta_label: Label
 var player_ref: Node
 var _active_actor_ref: Node
 var combat_ref: Node
@@ -125,6 +126,8 @@ func init(player, combat) -> void:
 	combat_ref.connect("enemy_turn_started", _on_enemy_turn)
 	combat_ref.connect("combat_ended", _on_combat_ended)
 	combat_ref.connect("log_message", _on_combat_log_message)
+	if combat_ref.has_signal("encounter_info_changed"):
+		combat_ref.connect("encounter_info_changed", _on_encounter_info_changed)
 	if combat_ref.has_signal("ally_turn_started"):
 		combat_ref.connect("ally_turn_started", _on_ally_turn)
 	if combat_ref.has_signal("ally_turn_ended"):
@@ -217,6 +220,8 @@ func _layout_combat_proportions() -> void:
 	banner_label.add_theme_font_size_override("font_size", maxi(18, int(vy * 0.030)))
 	if _encounter_label:
 		_encounter_label.add_theme_font_size_override("font_size", maxi(14, int(vy * 0.022)))
+	if _encounter_meta_label:
+		_encounter_meta_label.add_theme_font_size_override("font_size", maxi(12, int(vy * 0.018)))
 
 	# Keep the bottom stack from shrinking below ~10% vh (reference dock size).
 	bottom_section.custom_minimum_size.y = float(dock_h)
@@ -231,7 +236,7 @@ func _layout_combat_proportions() -> void:
 func _build_encounter_label() -> void:
 	var em: Node = get_node_or_null("/root/EncounterManager")
 	_encounter_label = Label.new()
-	_encounter_label.text = "Forest (%s)" % (em.get_encounter_label() if em else "—")
+	_encounter_label.text = em.get_forest_corner_label() if em else "Forest - —"
 	_encounter_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_encounter_label.add_theme_color_override("font_color", Color.WHITE)
 	_encounter_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
@@ -244,6 +249,19 @@ func _build_encounter_label() -> void:
 	_encounter_label.offset_bottom = 60.0
 	_encounter_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	$Root.add_child(_encounter_label)
+	_encounter_meta_label = Label.new()
+	_encounter_meta_label.text = combat_ref.get_encounter_brief() if combat_ref and combat_ref.has_method("get_encounter_brief") else ""
+	_encounter_meta_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_encounter_meta_label.add_theme_color_override("font_color", Color(0.86, 0.92, 0.98))
+	_encounter_meta_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
+	_encounter_meta_label.add_theme_constant_override("shadow_offset_x", 1)
+	_encounter_meta_label.add_theme_constant_override("shadow_offset_y", 1)
+	_encounter_meta_label.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+	_encounter_meta_label.offset_left = -380.0
+	_encounter_meta_label.offset_top = 58.0
+	_encounter_meta_label.offset_right = -16.0
+	_encounter_meta_label.offset_bottom = 78.0
+	$Root.add_child(_encounter_meta_label)
 
 
 func _apply_bar_style(bar: ProgressBar, fill: Color) -> void:
@@ -988,6 +1006,11 @@ func _scroll_combat_log_to_end() -> void:
 		_log_text.scroll_vertical = int(sb.max_value)
 
 
+func _on_encounter_info_changed(text: String) -> void:
+	if _encounter_meta_label:
+		_encounter_meta_label.text = text
+
+
 func _set_action_bar_disabled(val: bool) -> void:
 	fight_btn.disabled = val
 	var ally_turn := combat_ref != null and int(combat_ref.get("state")) == 3
@@ -1017,6 +1040,8 @@ func _run_banner_queue() -> void:
 
 func _play_action_banner(text: String, from_enemy: bool) -> void:
 	var vw: float = get_viewport().get_visible_rect().size.x
+	var em: Node = get_node_or_null("/root/EncounterManager")
+	var speed_mult: float = 0.55 if em and bool(em.get("fast_mode_enabled")) else 1.0
 	banner_label.text = text
 
 	action_banner.visible = true
@@ -1042,13 +1067,13 @@ func _play_action_banner(text: String, from_enemy: bool) -> void:
 	slide_panel.position = Vector2(enter_x, 0.0)
 
 	var tw_in := create_tween()
-	tw_in.tween_property(slide_panel, "position:x", 0.0, BANNER_PHASE_IN_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw_in.tween_property(slide_panel, "position:x", 0.0, BANNER_PHASE_IN_SEC * speed_mult).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await tw_in.finished
 
-	await get_tree().create_timer(BANNER_HOLD_CENTER_SEC).timeout
+	await get_tree().create_timer(BANNER_HOLD_CENTER_SEC * speed_mult).timeout
 
 	var tw_out := create_tween()
-	tw_out.tween_property(slide_panel, "position:x", exit_x, BANNER_PHASE_OUT_SEC).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw_out.tween_property(slide_panel, "position:x", exit_x, BANNER_PHASE_OUT_SEC * speed_mult).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	await tw_out.finished
 
 	action_banner.visible = false

@@ -49,6 +49,9 @@ var _is_blocking_visual: bool = false
 var _pending_turn_start_clear: bool = false
 var _block_waiting_for_enemy_round: bool = false
 var _enemy_round_seen_since_block: bool = false
+var _encounter_config: Dictionary = {}
+var _enemy_last_hp: Dictionary = {}
+var _anim_speed_mult: float = 1.0
 
 
 func _ready() -> void:
@@ -73,6 +76,8 @@ func _ready() -> void:
 		player_node.level = em.player_level
 		player_node.call("setup")
 		em.restore_player_state(player_node)
+		if bool(em.get("fast_mode_enabled")):
+			_anim_speed_mult = 0.55
 	else:
 		player_node.level = 5
 		player_node.call("setup")
@@ -100,10 +105,21 @@ func _ready() -> void:
 		push_error("CombatScene: Enemy.gd failed to load")
 
 	var templates: Array = []
-	if em and em.has_method("take_event_combat_override"):
+	if em and em.has_method("take_encounter_config"):
+		_encounter_config = em.call("take_encounter_config") as Dictionary
+	if _encounter_config.is_empty() and em and em.has_method("take_event_combat_override"):
 		templates = em.call("take_event_combat_override") as Array
+		if not templates.is_empty():
+			_encounter_config = {"team": templates, "template": "default", "hazard": ""}
+	if _encounter_config.is_empty():
+		var pending_mod: String = String(em.get("current_battle_mod")) if em else ""
+		_encounter_config = EnemyPool.pick_config_for_encounter(encounter_index, pending_mod)
+		if em and not pending_mod.is_empty():
+			em.set("current_battle_mod", "")
+	templates = _encounter_config.get("team", [])
 	if templates.is_empty():
 		templates = EnemyPool.pick_team_for_encounter(encounter_index)
+		_encounter_config = {"team": templates, "template": "default", "hazard": ""}
 		EventDebug.log(
 			"CombatScene",
 			"enemy team from EnemyPool.pick_team_for_encounter",
@@ -112,8 +128,8 @@ func _ready() -> void:
 	else:
 		EventDebug.log(
 			"CombatScene",
-			"enemy team from event_combat_override",
-			{"encounter_index": encounter_index, "count": templates.size(), "names": _template_names(templates)}
+			"enemy team from config/override",
+			{"encounter_index": encounter_index, "count": templates.size(), "names": _template_names(templates), "config": _encounter_config}
 		)
 
 	for i in templates.size():
@@ -141,8 +157,10 @@ func _ready() -> void:
 
 		enemies_node.add_child(enemy)
 		enemy.call("setup")
+		_enemy_last_hp[enemy] = enemy.current_hp
 		var captured_enemy: Node = enemy
 		enemy.entity_died.connect(func(): _on_enemy_died_visual(captured_enemy))
+		enemy.hp_changed.connect(_on_enemy_hp_changed.bind(captured_enemy))
 
 		if EnemySpriteScript:
 			var anchor := Node2D.new()
@@ -155,7 +173,7 @@ func _ready() -> void:
 	_layout_stage()
 
 	var enemy_list: Array = enemies_node.get_children()
-	combat_manager.call("setup", player_node, enemy_list)
+	combat_manager.call("setup", player_node, enemy_list, _encounter_config)
 	combat_manager.connect("player_skill_animation", _on_player_skill_animation)
 	combat_manager.connect("enemy_skill_animation", _on_enemy_skill_animation)
 	combat_manager.connect("ally_skill_animation", _on_ally_skill_animation)
@@ -238,6 +256,8 @@ func _on_combat_ended(player_won: bool) -> void:
 				rolled_drops.append(entry)
 		if run_inventory and not rolled_drops.is_empty():
 			run_inventory.call("apply_loot", rolled_drops)
+		if run_inventory:
+			_grant_boss_soul_drop(run_inventory)
 
 		if em:
 			for enemy in enemies_node.get_children():
@@ -246,13 +266,36 @@ func _on_combat_ended(player_won: bool) -> void:
 			player_node.level = em.player_level
 			player_node.set("xp", em.player_xp)
 			em.save_player_state(player_node)
-			await get_tree().create_timer(1.2).timeout
+			await get_tree().create_timer(_post_combat_delay_sec(em)).timeout
 			em.next_encounter_or_camp()
 		else:
 			await get_tree().create_timer(1.2).timeout
 			get_tree().reload_current_scene()
 	else:
 		_show_game_over()
+
+
+func _grant_boss_soul_drop(run_inventory: Node) -> void:
+	var names: PackedStringArray = []
+	for enemy in enemies_node.get_children():
+		names.append(String(enemy.entity_name))
+	if "Bandit Captain" in names or "Bandit Brute" in names or "Bandit Lancer" in names:
+		run_inventory.call("add_item", "bandit_soul", 1)
+		var toast: Node = get_node_or_null("/root/LootToast")
+		if toast and toast.has_method("show_message"):
+			toast.call("show_message", "+Bandit Soul")
+		return
+	if "Haunted Sovereign" in names:
+		run_inventory.call("add_item", "haunted_soul", 1)
+		var toast_h: Node = get_node_or_null("/root/LootToast")
+		if toast_h and toast_h.has_method("show_message"):
+			toast_h.call("show_message", "+Haunted Soul")
+		return
+	if "The Strange Man" in names:
+		run_inventory.call("add_item", "strange_soul", 1)
+		var toast_s: Node = get_node_or_null("/root/LootToast")
+		if toast_s and toast_s.has_method("show_message"):
+			toast_s.call("show_message", "+Strange Soul")
 
 
 func _show_game_over() -> void:
@@ -340,12 +383,12 @@ func _run_player_skill_animation(skill_name: String, target) -> void:
 		_player_animator.call("face_toward", target_anchor.position.x - _player_sprite_anchor.position.x)
 		var attack_pos := target_anchor.position + Vector2(-player_attack_offset_px, 0.0)
 		var tw_in := create_tween()
-		tw_in.tween_property(_player_sprite_anchor, "position", attack_pos, player_attack_move_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		tw_in.tween_property(_player_sprite_anchor, "position", attack_pos, player_attack_move_sec * _anim_speed_mult).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		await tw_in.finished
 
 	await _player_animator.call("play_skill_animation", skill_name)
 	var tw_out := create_tween()
-	tw_out.tween_property(_player_sprite_anchor, "position", _player_home_position, player_attack_move_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw_out.tween_property(_player_sprite_anchor, "position", _player_home_position, player_attack_move_sec * _anim_speed_mult).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	await tw_out.finished
 
 	if not _is_blocking_visual:
@@ -378,6 +421,13 @@ func _on_enemy_died_visual(enemy: Node) -> void:
 	if anchor == null:
 		return
 	anchor.visible = false
+
+
+func _on_enemy_hp_changed(new_hp: int, _max_hp: int, enemy: Node) -> void:
+	var last_hp: int = int(_enemy_last_hp.get(enemy, new_hp))
+	if new_hp < last_hp:
+		_impact_feedback(new_hp <= 0)
+	_enemy_last_hp[enemy] = new_hp
 
 
 func _on_summon_requested(kind: String) -> void:
@@ -431,10 +481,10 @@ func _run_ally_skill_animation(skill_name: String, anchor: Node2D, target_anchor
 	var attack_pos := target_anchor.position + Vector2(-ally_attack_offset_px, 0.0)
 	_anim_log("ally attack anim -> %s" % skill_name)
 	var tw_in := create_tween()
-	tw_in.tween_property(anchor, "position", attack_pos, ally_attack_move_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw_in.tween_property(anchor, "position", attack_pos, ally_attack_move_sec * _anim_speed_mult).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await tw_in.finished
 	var tw_out := create_tween()
-	tw_out.tween_property(anchor, "position", home, ally_attack_move_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw_out.tween_property(anchor, "position", home, ally_attack_move_sec * _anim_speed_mult).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 
 
 func _load_runtime_texture(path: String) -> Texture2D:
@@ -456,10 +506,10 @@ func _run_enemy_skill_animation(skill_name: String, anchor: Node2D) -> void:
 	var attack_pos := _player_home_position + Vector2(enemy_attack_offset_px, 0.0)
 	_anim_log("enemy attack anim -> %s" % skill_name)
 	var tw_in := create_tween()
-	tw_in.tween_property(anchor, "position", attack_pos, enemy_attack_move_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	tw_in.tween_property(anchor, "position", attack_pos, enemy_attack_move_sec * _anim_speed_mult).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await tw_in.finished
 	var tw_out := create_tween()
-	tw_out.tween_property(anchor, "position", home, enemy_attack_move_sec).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tw_out.tween_property(anchor, "position", home, enemy_attack_move_sec * _anim_speed_mult).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 
 
 func _on_player_block_animation() -> void:
@@ -502,6 +552,7 @@ func _on_player_hp_changed(new_hp: int, _max_hp: int) -> void:
 	if new_hp < _last_player_hp and new_hp > 0 and _player_animator != null:
 		_anim_log("hp drop %d -> %d : play hurt" % [_last_player_hp, new_hp])
 		_player_animator.call("play_hurt_once")
+		_impact_feedback(false)
 	_last_player_hp = new_hp
 
 
@@ -536,6 +587,20 @@ func _apply_equipment_bonuses_to_player(player: Node, run_inventory: Node) -> vo
 func _anim_log(msg: String) -> void:
 	if DEBUG_ANIM:
 		print("[CombatAnim] ", msg)
+
+
+func _impact_feedback(strong: bool) -> void:
+	var mag: float = 7.0 if strong else 3.5
+	var offset := Vector2(randf_range(-mag, mag), randf_range(-mag * 0.6, mag * 0.6))
+	stage.position = offset
+	var tw := create_tween()
+	tw.tween_property(stage, "position", Vector2.ZERO, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+
+
+func _post_combat_delay_sec(em: Node) -> float:
+	if em and bool(em.get("fast_mode_enabled")):
+		return 0.35
+	return 1.2
 
 
 func _template_names(templates: Array) -> PackedStringArray:

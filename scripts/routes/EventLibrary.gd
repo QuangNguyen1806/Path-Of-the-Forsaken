@@ -12,8 +12,24 @@ const _IMG_MAN_PILL: String = "res://resources/assets/routeimage/ManPill.png"
 const _IMG_CHEST_FOREST: String = "res://resources/assets/routeimage/ChestForest.png"
 const _IMG_CHEST_OPEN: String = "res://resources/assets/routeimage/ChestOpen.png"
 const _IMG_KING_FOREST: String = "res://resources/assets/routeimage/KingOfTheForest.png"
+const _IMG_FOREST_BANDITS: String = "res://resources/assets/routeimage/ForestBandits.png"
+const _IMG_CURSED_RING: String = "res://resources/assets/routeimage/cursed_ring.png"
+const _IMG_WITCH_DEBT: String = "res://resources/assets/routeimage/witch_debt.png"
+const _IMG_RING_RESOLUTION: String = "res://resources/assets/routeimage/ring_resolution.png"
+const _IMG_HAUNTED_BOSS: String = "res://resources/assets/routeimage/haunted_boss.png"
+const _IMG_STRANGE_MAN: String = "res://resources/assets/routeimage/strange_man.png"
 const _IMG_SWORD_STONE: String = "res://resources/assets/routeimage/swordStone.png"
 const _IMG_SWORD_RETRIEVED: String = "res://resources/assets/routeimage/SwordRetreived.png"
+const _IMG_LOCKED_RELIQUARY: String = "res://resources/assets/routeimage/Locked_Reliquary.png"
+const _IMG_BLOOD_OAK_BARGAIN: String = "res://resources/assets/routeimage/blood_oak_bargain.png"
+const _IMG_TRAPPER_CAMP: String = "res://resources/assets/routeimage/trapper_camp.png"
+const _IMG_FORKED_STREAM: String = "res://resources/assets/routeimage/forked_stream.png"
+const _IMG_RELIC_SMUGGLER: String = "res://resources/assets/routeimage/relic_smuggler.png"
+const _IMG_ECHOING_SHRINE: String = "res://resources/assets/routeimage/echoing_shrine.png"
+const _IMG_CARAVAN_AMBUSH: String = "res://resources/assets/routeimage/caravan_ambush.png"
+const _IMG_MERCENARY_OATH: String = "res://resources/assets/routeimage/mercenary_oath.png"
+const _IMG_DEBT_COLLECTORS: String = "res://resources/assets/routeimage/debt_collectors.png"
+const _IMG_LAST_CAMPFIRE: String = "res://resources/assets/routeimage/last_campfire.png"
 
 static var _events: Dictionary = {}
 static var _inited: bool = false
@@ -41,6 +57,12 @@ static func get_fallback_route_cards(n: int) -> Array[Dictionary]:
 				"blurb": "Trouble on the path.",
 				"preview": _IMG_COMBAT1,
 				"min_encounter": 0,
+				"act": 1,
+				"category": "combat_only",
+				"is_boss": false,
+				"once_per_run": false,
+				"requires_flag": "",
+				"arc_id": "",
 			}
 		)
 	return a
@@ -53,6 +75,46 @@ static func get_event_data(event_id: String) -> Dictionary:
 	return _events.get(event_id, _events["forest_patrol"])
 
 
+static func get_route_meta(event_id: String) -> Dictionary:
+	_ensure()
+	for row in _FOREST_POOL:
+		if String((row as Dictionary).get("event_id", "")) == event_id:
+			return row
+	return {}
+
+
+static func get_act_boss_event_id(act: int) -> String:
+	match act:
+		1:
+			return "evt_boss_king_forest"
+		2:
+			return "evt_boss_haunted"
+		3:
+			return "evt_boss_strange_man"
+		_:
+			return "evt_boss_strange_man"
+
+
+static func get_event_checks(event_id: String) -> Array[Dictionary]:
+	_ensure()
+	var data: Dictionary = get_event_data(event_id)
+	var out: Array[Dictionary] = []
+	var steps: Dictionary = data.get("steps", {})
+	for st in steps.values():
+		var choices: Array = (st as Dictionary).get("choices", [])
+		for ch in choices:
+			var d: Dictionary = ch as Dictionary
+			if not d.has("check"):
+				continue
+			out.append(
+				{
+					"check": String(d.get("check", "")),
+					"threshold": int(d.get("threshold", 0)),
+				}
+			)
+	return out
+
+
 ## Shop rows { "item_id", "price" }
 static func shop_listing_for_preset(preset: String) -> Array[Dictionary]:
 	match preset:
@@ -61,6 +123,13 @@ static func shop_listing_for_preset(preset: String) -> Array[Dictionary]:
 				{"item_id": "forest_taco", "price": 18},
 				{"item_id": "mystery_meat_taco", "price": 30},
 				{"item_id": "campfire_burrito", "price": 42},
+			]
+		"trapper_camp":
+			return [
+				{"item_id": "minor_healing_potion", "price": 42},
+				{"item_id": "forest_taco", "price": 16},
+				{"item_id": "bandit_cloth", "price": 18},
+				{"item_id": "rat_hide", "price": 12},
 			]
 		"potions":
 			return [
@@ -122,26 +191,60 @@ static func _build_all() -> void:
 
 
 static func _w(
-	event_id: String, base_weight: float, title: String, blurb: String, preview: String, min_enc: int
+	event_id: String,
+	base_weight: float,
+	title: String,
+	blurb: String,
+	preview: String,
+	min_enc: int,
+	meta: Dictionary = {}
 ) -> Dictionary:
-	return {
+	var row := {
 		"event_id": event_id,
 		"base_weight": base_weight,
 		"title": title,
 		"blurb": blurb,
 		"preview": preview,
 		"min_encounter": min_enc,
+		"act": int(meta.get("act", 1)),
+		"category": String(meta.get("category", "story")),
+		"is_boss": bool(meta.get("is_boss", false)),
+		"once_per_run": bool(meta.get("once_per_run", false)),
+		"requires_flag": String(meta.get("requires_flag", "")),
+		"arc_id": String(meta.get("arc_id", "")),
 	}
+	return row
 
 
 static func _build_pool() -> void:
 	_FOREST_POOL = [
-		_w("evt_taco_stand", 12, "Taco Stand", "A totally not suspicious looking taco stand in the middle of the forest...", _IMG_SHOP, 0),
-		_w("evt_potion_store", 12, "Potion Store", "A Potion store in the middle of the forest", _IMG_POTION_STORE, 0),
-		_w("evt_chest", 10, "Chest", "A suspicious-looking chest in the middle of the forest...", _IMG_CHEST_FOREST, 0),
-		_w("evt_man_suit", 6, "Man in a Suit", "A strange man in a suit. He seems to offer something.", _IMG_MAN_SUIT, 0),
-		_w("evt_king_forest", 8, "King Of The Forest", "A self-proclaimed \"king of the forest\" stands in the distance.", _IMG_KING_FOREST, 0),
-		_w("evt_sword_stone", 8, "Sword in Stone", "A shiny looking sword is embedded in a stone.", _IMG_SWORD_STONE, 0),
+		_w("evt_taco_stand", 12, "Taco Stand", "A totally not suspicious looking taco stand in the middle of the forest...", _IMG_SHOP, 0, {"act": 1, "category": "shop"}),
+		_w("evt_potion_store", 12, "Potion Store", "A Potion store in the middle of the forest", _IMG_POTION_STORE, 0, {"act": 1, "category": "shop"}),
+		_w("evt_chest", 10, "Chest", "A suspicious-looking chest in the middle of the forest...", _IMG_CHEST_FOREST, 0, {"act": 1, "category": "scavenge"}),
+		_w("evt_cursed_ring", 8, "Corpse in the Ditch", "A corpse with a ring that should have stayed buried.", _IMG_CURSED_RING, 0, {"act": 1, "category": "risk", "arc_id": "forest_debt"}),
+		_w("evt_reliquary", 7, "Locked Reliquary", "Chains, wax, and a bad idea waiting for hands.", _IMG_LOCKED_RELIQUARY, 0, {"act": 1, "category": "risk", "arc_id": "relic_arc"}),
+		_w("evt_sword_stone", 8, "Sword in Stone", "A shiny looking sword is embedded in a stone.", _IMG_SWORD_STONE, 0, {"act": 1, "category": "story"}),
+		_w("evt_blood_oak_bargain", 7, "Blood Oak Bargain", "A red-leaf oak asks payment before it offers power.", _IMG_BLOOD_OAK_BARGAIN, 0, {"act": 1, "category": "risk"}),
+		_w("evt_trapper_camp", 8, "Trapper Camp", "A rough camp offers supplies and questionable opportunities.", _IMG_TRAPPER_CAMP, 0, {"act": 1, "category": "shop"}),
+		_w("evt_forked_stream", 8, "Forked Stream", "Two crossings promise very different fights.", _IMG_FORKED_STREAM, 0, {"act": 1, "category": "combat_only"}),
+		_w("evt_witch_debt", 8, "Debt Comes Due", "The witch remembers the ring.", _IMG_WITCH_DEBT, 0, {"act": 2, "category": "story", "requires_flag": "has_cursed_ring", "arc_id": "forest_debt"}),
+		_w("evt_ring_resolution", 6, "Ring Resolution", "Settle the ring's debt before it settles yours.", _IMG_RING_RESOLUTION, 0, {"act": 2, "category": "story", "requires_flag": "has_cursed_ring", "once_per_run": true, "arc_id": "forest_debt"}),
+		_w("evt_fey", 7, "Fey Wanderer", "A smiling wanderer offers strange lessons.", _IMG_CAMP, 0, {"act": 2, "category": "subclass", "once_per_run": true}),
+		_w("evt_runestone", 8, "Runestone Circle", "A humming ring of carved stones.", _IMG_CAMP, 0, {"act": 2, "category": "risk", "arc_id": "relic_arc"}),
+		_w("evt_boulder", 8, "Boulder Blockade", "A boulder blocks your path.", _IMG_CAMP, 0, {"act": 2, "category": "risk", "arc_id": "relic_arc"}),
+		_w("evt_haunted", 7, "Haunted Clearing", "A pale clearing that does not like visitors.", _IMG_CAMP, 0, {"act": 2, "category": "combat_only"}),
+		_w("evt_relic_smuggler", 6, "Relic Smuggler", "A smuggler carries forbidden relic stock through the trees.", _IMG_RELIC_SMUGGLER, 0, {"act": 2, "category": "risk", "arc_id": "relic_arc"}),
+		_w("evt_echoing_shrine", 7, "Echoing Shrine", "A shrine hums in tones that test your body.", _IMG_ECHOING_SHRINE, 0, {"act": 2, "category": "story"}),
+		_w("evt_caravan_ambush", 6, "Caravan Ambush", "Wagons burn while raiders close in.", _IMG_CARAVAN_AMBUSH, 0, {"act": 2, "category": "combat_only"}),
+		_w("evt_man_suit", 6, "Man in a Suit", "A strange man in a suit. He seems to offer something.", _IMG_MAN_SUIT, 0, {"act": 3, "category": "story"}),
+		_w("evt_king_forest", 7, "King Of The Forest", "A self-proclaimed \"king of the forest\" stands in the distance.", _IMG_KING_FOREST, 0, {"act": 3, "category": "subclass", "once_per_run": true}),
+		_w("evt_strange_man", 7, "Strange Man", "A man blocks the road with a calm threat.", _IMG_COMBAT1, 0, {"act": 3, "category": "combat_only"}),
+		_w("evt_mercenary_oath", 6, "Mercenary Oath", "Three banners offer three different creeds.", _IMG_MERCENARY_OATH, 0, {"act": 3, "category": "story", "once_per_run": true}),
+		_w("evt_debt_collectors", 7, "Debt Collectors", "Ledger-keepers demand what the road says you owe.", _IMG_DEBT_COLLECTORS, 0, {"act": 3, "category": "risk", "requires_flag": "has_cursed_ring", "arc_id": "forest_debt"}),
+		_w("evt_last_campfire", 7, "Last Campfire", "A final rest asks whether you want safety or momentum.", _IMG_LAST_CAMPFIRE, 0, {"act": 3, "category": "story", "once_per_run": true}),
+		_w("evt_boss_king_forest", 100, "Boss: Group of Evil Bandits", "A ruthless bandit crew locks down the forest road.", _IMG_FOREST_BANDITS, 0, {"act": 1, "category": "boss", "is_boss": true, "once_per_run": true}),
+		_w("evt_boss_haunted", 100, "Boss: Haunted Clearing", "The clearing itself rises to strike you down.", _IMG_HAUNTED_BOSS, 0, {"act": 2, "category": "boss", "is_boss": true, "once_per_run": true}),
+		_w("evt_boss_strange_man", 100, "Boss: The Strange Man", "The final debt collector waits at the treeline.", _IMG_STRANGE_MAN, 0, {"act": 3, "category": "boss", "is_boss": true, "once_per_run": true}),
 	]
 
 
@@ -161,7 +264,7 @@ static func _build_events() -> void:
 		"start": "a",
 		"steps": {
 			"a": _st(
-				_IMG_CAMP,
+				_IMG_CURSED_RING,
 				"The trail",
 				"A howl threads the trees; it might be wind, might be teeth. You follow the sound until you feel like part of the same warning.",
 				[_cc("Engage", "wolf")],
@@ -232,7 +335,7 @@ static func _build_events() -> void:
 		"start": "a",
 		"steps": {
 			"a": _st(
-				_IMG_CAMP,
+				_IMG_WITCH_DEBT,
 				"Potion seller",
 				"The path narrows where a handcart has been wrestled between two fat oaks. Glass vials clink in neat rows — reds that look like wine, blues that look like bruises, greens that promise sleep or waking depending on the label you cannot quite read. The seller is a woman with ink-stained fingers and a voice that has talked a hundred travelers out of bleeding to death. She does not look up at first; she is counting coins as if they were heartbeats. \"Stock up while your skin is still yours,\" she murmurs, as if quoting a prayer she wrote herself. The forest listens when money changes hands here; something small and greedy always answers the clink.",
 				[
@@ -251,7 +354,7 @@ static func _build_events() -> void:
 		"start": "a",
 		"steps": {
 			"a": _st(
-				_IMG_CAMP,
+				_IMG_WITCH_DEBT,
 				"Traveling armorer",
 				"A wagon heavy with leather straps and iron rings has sunk a wheel-rut into the mud so deep it might be permanent. Hammers ring in slow rhythm; sparks crawl along the awning like fireflies that forgot how to fly. The armorer wipes soot from his brow with a rag that used to be a banner. He sizes you the way a butcher sizes a joint — not cruel, just practiced. \"Steel does not care who holds it,\" he says, tapping a blade that hums against your teeth. \"But I do. Step inside if you want honest weight. Step away if you cannot pay — the road behind you is already watching.\"",
 				[
@@ -270,7 +373,7 @@ static func _build_events() -> void:
 		"start": "a",
 		"steps": {
 			"a": _st(
-				_IMG_CAMP,
+				_IMG_RING_RESOLUTION,
 				"Charm peddler",
 				"A crooked stand hangs with hooks that have never been straight: bone, glass, wire twisted into knots that hurt to follow with your eyes. The peddler grins with too many teeth — or maybe the light is wrong. \"Every charm is a story someone else survived,\" he whispers, as if sharing a dirty secret. \"You do not wear them. They wear you — just a little, just enough to matter when the dice fall wrong.\" The air smells of ozone and old perfume. Somewhere in the trees, a branch snaps, too synchronized to be wind.",
 				[
@@ -289,7 +392,7 @@ static func _build_events() -> void:
 		"start": "a",
 		"steps": {
 			"a": _st(
-				_IMG_CAMP,
+				_IMG_LOCKED_RELIQUARY,
 				"Black market fence",
 				"Lantern light does not belong here — yet a hooded figure has arranged one anyway, as if daring the forest to complain. Crates sit on oilcloth; the shapes inside do not match any honest quartermaster's list. Coins click in a velvet bag like insects in a jar. \"No writs,\" the fence breathes. \"No names. Plenty of witnesses — but none who will remember you kindly.\" The path behind you feels longer than it was. The path ahead smells like rain on hot iron. Whatever you buy, you will carry it in more than your pack.",
 				[
@@ -373,7 +476,7 @@ static func _build_events() -> void:
 				],
 			),
 			"str": _st(
-				_IMG_CAMP, "Strain", "Metal groans; your knuckles answer.",
+				_IMG_LOCKED_RELIQUARY, "Strain", "Metal groans; your knuckles answer.",
 				[
 					{
 						"label": "Break it",
@@ -381,11 +484,13 @@ static func _build_events() -> void:
 						"threshold": 4,
 						"pass_next": "loot1",
 						"fail_next": "hurt",
+						"counter_delta_key": "relic_stress",
+						"counter_delta_value": 1,
 					}
 				],
 			),
 			"con": _st(
-				_IMG_CAMP, "Endure", "Light cuts, but you can outlast a wound that wants drama.",
+				_IMG_LOCKED_RELIQUARY, "Endure", "Light cuts, but you can outlast a wound that wants drama.",
 				[
 					{
 						"label": "Stand",
@@ -393,11 +498,13 @@ static func _build_events() -> void:
 						"threshold": 3,
 						"pass_next": "loot1",
 						"fail_next": "hurt",
+						"counter_delta_key": "relic_stress",
+						"counter_delta_value": 1,
 					}
 				],
 			),
 			"loot1": _st(
-				_IMG_CAMP, "Dusty prize", "Gel, leather, a story for camp.",
+				_IMG_LOCKED_RELIQUARY, "Dusty prize", "Gel, leather, a story for camp.",
 				[
 					{
 						"label": "Take it",
@@ -412,7 +519,7 @@ static func _build_events() -> void:
 				[_cc("Fight the echo", "haunted_undead")],
 			),
 			"leave2": _st(
-				_IMG_CAMP, "Nope", "You leave cursed bargains for braver fools.",
+				_IMG_LOCKED_RELIQUARY, "Nope", "You leave cursed bargains for braver fools.",
 				[_cc("Onward", "bandit")],
 			),
 		},
@@ -503,6 +610,8 @@ static func _build_events() -> void:
 						"threshold": 2,
 						"pass_next": "calm",
 						"fail_next": "angry",
+						"counter_delta_key": "relic_stress",
+						"counter_delta_value": 1,
 					}
 				],
 			),
@@ -528,6 +637,8 @@ static func _build_events() -> void:
 						"threshold": 3,
 						"pass_next": "cleared",
 						"fail_next": "stuck",
+						"counter_delta_key": "relic_stress",
+						"counter_delta_value": 1,
 					},
 					_ch("Detour", "long"),
 				],
@@ -593,6 +704,10 @@ static func _build_events() -> void:
 						"label": "Slip the ring free (take it — debts follow)",
 						"outcome": "loot",
 						"loot": [{"item_id": "slime_earring", "qty": 1}],
+						"grants_flag": "has_cursed_ring",
+						"counter_delta_key": "relic_stress",
+						"counter_delta_value": 1,
+						"arena_modifier": "wards_active",
 						"then_combat": "witch",
 					},
 					_ch("Bury the hand with the ring — wonder forever", "leaveb"),
@@ -682,7 +797,7 @@ static func _build_events() -> void:
 		"start": "a",
 		"steps": {
 			"a": _st(
-				_IMG_COMBAT1,
+				_IMG_HAUNTED_BOSS,
 				"Strange man",
 				"He stands where the path should be empty, hands loose, boots planted as if he grew there overnight. No pack, no banner, no reason — just eyes that track you the way a hawk tracks a mouse that still believes it is hidden. When he speaks, his voice is ordinary. That is what makes your skin crawl. \"Wrong road,\" he says softly, as if apologizing for the world. \"Or right road, wrong hour.\" His weight shifts forward a hair; not a threat yet — a promise that the next second can become one without asking permission. The birds have stopped. The insects too. Even the wind is holding its breath to listen.",
 				[_cc("Answer steel with steel", "strange_man")],
@@ -693,7 +808,7 @@ static func _build_events() -> void:
 		"start": "a",
 		"steps": {
 			"a": _st(
-				_IMG_COMBAT1,
+				_IMG_STRANGE_MAN,
 				"Bandit toll",
 				"Rope stretches between two trees at chest height, weighted with bells that do not ring until they mean to. Three figures materialize from nowhere the way smoke gathers — not fast, not slow, simply inevitable. The leader hooks a thumb through his belt where coin should hang; his grin is a practiced tool. \"Twenty gold,\" he says, as if naming a weather condition. \"Or we teach you how rope writes poetry on pride.\" Behind him, a bowstring whispers against leather. The road is yours if you can pay for the syllable.",
 				[
@@ -767,10 +882,9 @@ static func _build_events() -> void:
 				"Hail! Have you come to explore this wondrous part of the forest too? The stranger steps from a curtain of hanging moss as if the forest itself had parted for him. His voice is honey over steel — warm, musical, and a little too interested in your breath. \"I seek out places like this wherever I go,\" he says, turning a palm toward the bruised-purple light that filters through the canopy. \"Old roads remember old bargains. I can teach you my ways if you wish to learn — how to read the lie in a bird's call, how to walk so the roots do not gossip. Or…\" He tilts his head; his eyes glitter with something that is not quite mischief and not quite mercy. \"You could simply take what the wild offers and be on your way. The wood always charges interest either way.\"",
 				[
 					{
-						"label": "Pay attention to his teachings (accept the fey's gift — gel, then the forest may test you)",
-						"outcome": "loot",
-						"loot": [{"item_id": "slime_gel", "qty": 1}],
-						"then_combat": "forest_soft",
+						"label": "Accept the fey pact (become Feybound)",
+						"outcome": "subclass_fey",
+						"once_per_run": true,
 					},
 					{
 						"label": "Scavenge the magical verge instead (small blessing only — heal, then move on)",
@@ -992,6 +1106,463 @@ static func _build_events() -> void:
 			"tired1": _st(
 				_IMG_CAMP, "Strain", "The cart wins. The forest smells opportunity.",
 				[_cc("Pay in blood", "wolf")],
+			),
+		},
+	}
+	_events["evt_blood_oak_bargain"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_BLOOD_OAK_BARGAIN,
+				"Blood Oak Bargain",
+				"A towering red oak bleeds sap from old cuts. Its roots form a shallow bowl, and each drop that lands sounds like a heartbeat.",
+				[
+					{
+						"label": "Offer blood for a blessing (-8 HP)",
+						"outcome": "heal_carry",
+						"amount": -8,
+						"grants_flag": "blood_oak_bargain",
+						"counter_delta_key": "relic_stress",
+						"counter_delta_value": 1,
+						"arena_modifier": "muddy_ground",
+						"then_combat": "blood_oak_bloom",
+					},
+					{
+						"label": "Cut a root and steal power (+1 point)",
+						"outcome": "add_points",
+						"grants_flag": "blood_oak_theft",
+						"counter_delta_key": "relic_stress",
+						"counter_delta_value": 2,
+						"then_combat": "blood_oak_wrath",
+					},
+					_cc("Back away slowly", "forest_medium"),
+				],
+			),
+		},
+	}
+	_events["evt_trapper_camp"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_TRAPPER_CAMP,
+				"Trapper Camp",
+				"A weather-beaten camp crouches between pine trunks. Dried pelts sway over a low fire while a trapper sharpens hooks and watches your hands.",
+				[
+					{
+						"label": "Trade for field supplies",
+						"outcome": "shop",
+						"shop_preset": "trapper_camp",
+						"shop_title": "Trapper Camp",
+						"shop_bg": _IMG_SHOP,
+						"post_shop_fight": "trapper_poachers",
+					},
+					{
+						"label": "Rummage through scrap piles",
+						"outcome": "chest_loot",
+						"arena_modifier": "muddy_ground",
+						"next_step": "rummage",
+					},
+					_cc("Move before trouble starts", "forest_soft"),
+				],
+			),
+			"rummage": _st(
+				_IMG_TRAPPER_CAMP,
+				"Bad Timing",
+				"The scrap includes usable straps and ore, but the noise draws predators from the brush.",
+				[_cc("Defend the camp", "trapper_poachers")],
+			),
+		},
+	}
+	_events["evt_forked_stream"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_FORKED_STREAM,
+				"Forked Stream",
+				"The trail splits at a stream: one branch glows with soft pollen-light, the other chokes with thorn-vines and black water.",
+				[
+					{
+						"label": "Take the bright crossing",
+						"outcome": "combat",
+						"fight_key": "stream_guardians",
+						"arena_modifier": "spring_blessing",
+					},
+					{
+						"label": "Push through thornwater",
+						"outcome": "combat",
+						"fight_key": "stream_thornpack",
+						"arena_modifier": "muddy_ground",
+					},
+					_cc("Camp and cross later", "forest_soft"),
+				],
+			),
+		},
+	}
+	_events["evt_relic_smuggler"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_RELIC_SMUGGLER,
+				"Relic Smuggler",
+				"A hooded broker unfolds velvet wraps of cursed metal and asks no questions except whether you can pay now.",
+				[
+					{
+						"label": "Pay 45 gold for relic stock",
+						"outcome": "pay_gold",
+						"cost": 45,
+						"pass_next": "bought",
+						"fail_next": "broke",
+						"counter_delta_key": "relic_stress",
+						"counter_delta_value": -1,
+					},
+					{
+						"label": "Take it by force",
+						"outcome": "combat",
+						"fight_key": "smuggler_enforcers",
+						"arena_modifier": "wards_active",
+						"counter_delta_key": "relic_stress",
+						"counter_delta_value": 2,
+					},
+					_cc("Walk away", "forest_medium"),
+				],
+			),
+			"bought": _st(
+				_IMG_RELIC_SMUGGLER,
+				"Quiet Transaction",
+				"The smuggler counts your coins twice, tosses you sealed bundles, and disappears before the fog can remember his face.",
+				[
+					{
+						"label": "Take the stash and move",
+						"outcome": "loot",
+						"loot": [
+							{"item_id": "iron_fragment", "qty": 2},
+							{"item_id": "bandit_cloth", "qty": 1},
+							{"item_id": "minor_healing_potion", "qty": 1},
+						],
+						"then_combat": "smuggler_pursuit",
+					}
+				],
+			),
+			"broke": _st(
+				_IMG_RELIC_SMUGGLER,
+				"No Credit",
+				"He snaps the case shut. \"Then your blood buys the lesson.\"",
+				[_cc("Fight for your life", "smuggler_enforcers")],
+			),
+		},
+	}
+	_events["evt_echoing_shrine"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_ECHOING_SHRINE,
+				"Echoing Shrine",
+				"The stones hum at a pitch that rattles your ribs. Runes pulse whenever your breathing matches the shrine's cadence.",
+				[
+					{
+						"label": "Strike the center pillar (STR 4+)",
+						"check": "STR",
+						"threshold": 4,
+						"pass_next": "str_pass",
+						"fail_next": "fail",
+					},
+					{
+						"label": "Endure the resonance (CON 4+)",
+						"check": "CON",
+						"threshold": 4,
+						"pass_next": "con_pass",
+						"fail_next": "fail",
+					},
+					_cc("Leave the shrine untouched", "forest_soft"),
+				],
+			),
+			"str_pass": _st(
+				_IMG_ECHOING_SHRINE,
+				"Shattered Tone",
+				"The pillar cracks; harmonic force floods your limbs before the shrine falls silent.",
+				[
+					{
+						"label": "Claim the strength",
+						"outcome": "add_points",
+						"grants_flag": "shrine_broken",
+						"then_combat": "shrine_sentinels",
+					}
+				],
+			),
+			"con_pass": _st(
+				_IMG_ECHOING_SHRINE,
+				"Steady Breath",
+				"You hold through the tremor until the hum becomes warmth instead of pain.",
+				[
+					{
+						"label": "Take the blessing",
+						"outcome": "heal_carry",
+						"amount": 10,
+						"arena_modifier": "spring_blessing",
+						"then_combat": "shrine_sentinels",
+					}
+				],
+			),
+			"fail": _st(
+				_IMG_ECHOING_SHRINE,
+				"Backlash",
+				"The shrine screams. Dust and splinters explode outward as hostile shapes answer the noise.",
+				[
+					{
+						"label": "Brace and fight",
+						"outcome": "combat",
+						"fight_key": "shrine_backlash",
+						"arena_modifier": "muddy_ground",
+					}
+				],
+			),
+		},
+	}
+	_events["evt_caravan_ambush"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_CARAVAN_AMBUSH,
+				"Caravan Ambush",
+				"An overturned caravan burns in the road while raiders and hired steel clash in the smoke.",
+				[
+					{
+						"label": "Escort the survivors",
+						"outcome": "loot",
+						"loot": [
+							{"item_id": "rat_hide", "qty": 2},
+							{"item_id": "minor_healing_potion", "qty": 1},
+						],
+						"then_combat": "caravan_raiders",
+						"arena_modifier": "wards_active",
+					},
+					{
+						"label": "Raid the wagons first",
+						"outcome": "loot",
+						"loot": [
+							{"item_id": "bandit_cloth", "qty": 2},
+							{"item_id": "iron_fragment", "qty": 1},
+						],
+						"counter_delta_key": "relic_stress",
+						"counter_delta_value": 1,
+						"then_combat": "caravan_raiders",
+					},
+					_cc("Avoid the chaos", "forest_medium"),
+				],
+			),
+		},
+	}
+	_events["evt_mercenary_oath"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_MERCENARY_OATH,
+				"Mercenary Oath",
+				"Three old war-banners are planted at a crossroads: blade, shield, and chain-sigil. Each asks for loyalty in a different language.",
+				[
+					{
+						"label": "Oath of the Blade (+1 point)",
+						"outcome": "add_points",
+						"grants_flag": "oath_blade",
+						"arena_modifier": "flames",
+						"then_combat": "oath_trial",
+					},
+					{
+						"label": "Oath of the Shield (+12 HP carry)",
+						"outcome": "heal_carry",
+						"amount": 12,
+						"grants_flag": "oath_shield",
+						"arena_modifier": "spring_blessing",
+						"then_combat": "oath_trial",
+					},
+					{
+						"label": "Oath of the Sigil (+12 XP)",
+						"outcome": "add_xp",
+						"xp": 12,
+						"grants_flag": "oath_sigil",
+						"counter_delta_key": "relic_stress",
+						"counter_delta_value": -1,
+						"then_combat": "oath_trial",
+					},
+				],
+			),
+		},
+	}
+	_events["evt_debt_collectors"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_DEBT_COLLECTORS,
+				"Debt Collectors",
+				"Armored collectors step from fog with chained ledgers and your name already written in red wax.",
+				[
+					{
+						"label": "Pay 40 gold and pass",
+						"outcome": "pay_gold",
+						"cost": 40,
+						"pass_next": "paid",
+						"fail_next": "cant_pay",
+					},
+					{
+						"label": "Challenge the claim (CON 4+)",
+						"check": "CON",
+						"threshold": 4,
+						"pass_next": "win_arg",
+						"fail_next": "cant_pay",
+					},
+					{
+						"label": "Draw steel",
+						"outcome": "combat",
+						"fight_key": "debt_collectors",
+						"counter_delta_key": "relic_stress",
+						"counter_delta_value": 1,
+					},
+				],
+			),
+			"paid": _st(
+				_IMG_DEBT_COLLECTORS,
+				"Stamped",
+				"The chain-ledger snaps shut. \"Paid for now.\" The road opens, but only because they permit it.",
+				[_cc("Move on", "forest_soft")],
+			),
+			"win_arg": _st(
+				_IMG_DEBT_COLLECTORS,
+				"Technicality",
+				"You force a wording loophole they hate. They retreat, promising to revisit the account.",
+				[
+					{
+						"label": "Take their dropped purse",
+						"outcome": "gold_gain",
+						"amount": 20,
+						"then_combat": "debt_collectors_tail",
+					}
+				],
+			),
+			"cant_pay": _st(
+				_IMG_DEBT_COLLECTORS,
+				"Defaulted",
+				"No coin, no argument, no mercy. Chains hiss free and the collection turns physical.",
+				[_cc("Fight to keep breathing", "debt_collectors")],
+			),
+		},
+	}
+	_events["evt_last_campfire"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_LAST_CAMPFIRE,
+				"Last Campfire",
+				"A lone fire burns at the edge of the final dark stretch. Beyond it, the road narrows toward whatever still waits.",
+				[
+					{
+						"label": "Rest while you can",
+						"outcome": "heal_carry",
+						"amount": 14,
+						"clears_flag": "blood_oak_theft",
+						"then_combat": "campfire_scouts",
+					},
+					{
+						"label": "Press on for momentum",
+						"outcome": "add_xp",
+						"xp": 14,
+						"arena_modifier": "flames",
+						"then_combat": "campfire_stalkers",
+					},
+					{
+						"label": "Forage and break camp",
+						"outcome": "gold_gain",
+						"amount": 24,
+						"then_combat": "campfire_scouts",
+					},
+				],
+			),
+		},
+	}
+	_events["evt_witch_debt"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_CAMP,
+				"Debt Comes Due",
+				"The witch tracks the ring's whisper to you. Her smile says she already knows how this ends.",
+				[
+					{
+						"label": "Pay in blood (-10 HP, end the debt)",
+						"outcome": "heal_carry",
+						"amount": -10,
+						"clears_flag": "has_cursed_ring",
+						"grants_flag": "ring_resolved",
+						"arena_modifier": "spring_blessing",
+						"next_step": "paid",
+						"then_combat": "forest_soft",
+					},
+					{
+						"label": "Refuse and keep the ring",
+						"outcome": "combat",
+						"fight_key": "swamp_witch",
+						"arena_modifier": "wards_active",
+					},
+				],
+			),
+			"paid": _st(
+				_IMG_CAMP,
+				"Paid",
+				"The witch takes blood, laughs, and vanishes. The ring goes cold.",
+				[_cc("Move on", "forest_soft")],
+			),
+		},
+	}
+	_events["evt_ring_resolution"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_CAMP,
+				"Ring Resolution",
+				"You find an old stone basin humming with ward-light. The ring thrashes against your skin.",
+				[
+					{
+						"label": "Break the curse at the basin",
+						"outcome": "add_points",
+						"clears_flag": "has_cursed_ring",
+						"grants_flag": "ring_resolved",
+						"arena_modifier": "spring_blessing",
+						"then_combat": "forest_medium",
+					},
+					_cc("Leave it unresolved", "forest_hard"),
+				],
+			),
+		},
+	}
+	_events["evt_boss_king_forest"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_FOREST_BANDITS,
+				"Group of Evil Bandits",
+				"A coordinated bandit crew emerges from the trees: a shield-breaker, a veteran duelist, and a vicious spear runner. They are not here to negotiate.",
+				[_cc("Break the ambush", "bandit_boss")],
+			),
+		},
+	}
+	_events["evt_boss_haunted"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_COMBAT1,
+				"Haunted Clearing",
+				"Fog closes in. Bells ring where no towers stand. The dead gather at your feet.",
+				[_cc("Hold the clearing", "haunted_boss")],
+			),
+		},
+	}
+	_events["evt_boss_strange_man"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_COMBAT1,
+				"The Strange Man",
+				"He waited at the last treeline. \"You came farther than most,\" he says, drawing steel.",
+				[_cc("Final duel", "strange_boss")],
 			),
 		},
 	}

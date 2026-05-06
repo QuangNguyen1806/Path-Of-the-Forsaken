@@ -100,7 +100,7 @@ func _ready() -> void:
 	sp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top_row.add_child(sp)
 	var forest := Label.new()
-	forest.text = "Forest (%s)" % _em.get_encounter_label()
+	forest.text = _em.get_forest_corner_label()
 	forest.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	forest.add_theme_font_size_override("font_size", 15)
 	forest.add_theme_color_override("font_color", Color(0.88, 0.86, 0.82))
@@ -184,6 +184,9 @@ func _refresh_step() -> void:
 
 	_title.text = String(st.get("title", "Event"))
 	_body_label.text = String(st.get("body", ""))
+	var seen_count: int = int(_em.call("get_event_seen_count", eid)) if _em.has_method("get_event_seen_count") else 0
+	if bool(_em.get("fast_mode_enabled")) and seen_count > 1 and _body_label.text.length() > 220:
+		_body_label.text = _body_label.text.substr(0, 220) + "..."
 	var vw: float = get_viewport().get_visible_rect().size.x
 	_body_label.custom_minimum_size.x = maxi(260, int(vw * (1.0 - LEFT_SPLIT_FRAC) - 120))
 
@@ -234,11 +237,13 @@ func _stat_value(kind: String) -> int:
 
 func _on_choice(choice: Dictionary) -> void:
 	EventDebug.log("EventScene", "player choice (raw dict)", choice)
+	_apply_choice_metadata(choice)
 	if choice.has("check"):
 		var k: String = String(choice.get("check", "STR"))
 		var th: int = int(choice.get("threshold", 0))
 		var v: int = _stat_value(k)
 		var pass_: bool = v >= th
+		_em.note_seen_check(String(_em.active_event_id), k, th, pass_)
 		var next_key: String = "pass_next" if pass_ else "fail_next"
 		EventDebug.log(
 			"EventScene",
@@ -308,14 +313,20 @@ func _on_choice(choice: Dictionary) -> void:
 			_show_loot_toast("Knight promoted to Commander")
 			EventDebug.log("EventScene", "outcome: subclass_commander", {"player_class": _em.player_class})
 			_then_combat({"then_combat": ""})
+		"subclass_fey":
+			_em.player_class = "Feybound"
+			_show_banner("Subclass changed: Feybound")
+			_show_loot_toast("You become Feybound")
+			_then_combat({"then_combat": "forest_soft"})
 		"sword_pull":
 			_resolve_sword_pull()
 		"heal_carry":
 			var mhp1: int = _em.get_effective_max_hp_for_run()
 			var h: int = int(_em.player_hp_carry) if int(_em.player_hp_carry) >= 0 else mhp1
 			var add: int = int(choice.get("amount", 0))
-			_em.player_hp_carry = mini(mhp1, h + add)
-			_show_banner("+%d HP (carry)" % add)
+			_em.player_hp_carry = clampi(h + add, 1, mhp1)
+			var sign_text := "+%d HP (carry)" % add if add >= 0 else "%d HP (carry)" % add
+			_show_banner(sign_text)
 			EventDebug.log("EventScene", "outcome: heal_carry", {"add": add, "new_carry": int(_em.player_hp_carry), "max": mhp1})
 			_then_combat(choice)
 		"add_xp":
@@ -368,6 +379,21 @@ func _show_red_toast(s: String) -> void:
 	var toast: Node = get_node_or_null("/root/LootToast")
 	if toast and toast.has_method("show_message"):
 		toast.call("show_message", s, Color(0.96, 0.34, 0.28), Color(0.18, 0.04, 0.035, 0.94), Color(0.82, 0.22, 0.18, 0.95))
+
+
+func _apply_choice_metadata(choice: Dictionary) -> void:
+	var grant_flag: String = String(choice.get("grants_flag", ""))
+	if not grant_flag.is_empty():
+		_em.set_flag(grant_flag)
+	var clear_flag: String = String(choice.get("clears_flag", ""))
+	if not clear_flag.is_empty():
+		_em.clear_flag(clear_flag)
+	var counter_key: String = String(choice.get("counter_delta_key", ""))
+	if not counter_key.is_empty():
+		_em.increment_counter(counter_key, int(choice.get("counter_delta_value", 1)))
+	var arena_mod: String = String(choice.get("arena_modifier", ""))
+	if not arena_mod.is_empty():
+		_em.set_current_battle_mod(arena_mod)
 
 
 func _resolve_sword_pull() -> void:

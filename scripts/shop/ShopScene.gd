@@ -337,7 +337,7 @@ func _refresh_stats() -> void:
 	if not _em:
 		return
 	if _shop_header:
-		_shop_header.text = "Forest (%s)   —   Gold: %d" % [_em.get_encounter_label(), int(_em.player_gold)]
+		_shop_header.text = "%s   —   Gold: %d" % [_em.get_forest_corner_label(), int(_em.player_gold)]
 	var bonuses := _get_equipment_bonuses()
 	var total_str: int = _em.player_power + int(bonuses.get("str_bonus", 0))
 	var total_con: int = _em.player_con + int(bonuses.get("con_bonus", 0))

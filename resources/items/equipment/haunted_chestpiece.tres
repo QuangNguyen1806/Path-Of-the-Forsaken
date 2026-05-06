@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "haunted_chestpiece"
+display_name = "Haunted Chestpiece"
+description = "An old graveguard cuirass that hardens around wounded flesh."
+item_kind = 0
+equip_slot = 2
+rarity = 3
+con_bonus = 3
+max_hp_bonus = 22
+block_reduction_bonus = 0.06
+tags = PackedStringArray("boss_craft", "haunted", "chestpiece")

@@ -75,6 +75,8 @@ var _run_inventory: Node
 var _rested: bool = false
 var _knight_anchor: Node2D
 var _selected_item_id: String = ""
+var _rumor_label: Label
+var _fast_mode_toggle: CheckBox
 
 
 func _ready() -> void:
@@ -85,6 +87,13 @@ func _ready() -> void:
 	_em = get_node_or_null("/root/EncounterManager")
 	_run_inventory = get_node_or_null("/root/RunInventory")
 	_apply_stats_text_style()
+	_rumor_label = Label.new()
+	_rumor_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_rumor_label.add_theme_font_size_override("font_size", 11)
+	_rumor_label.add_theme_color_override("font_color", Color(0.77, 0.75, 0.68))
+	var encounter_parent := encounter_label.get_parent()
+	if encounter_parent:
+		encounter_parent.add_child(_rumor_label)
 
 	_populate_equipment_slots()
 	_connect_inventory_signals()
@@ -139,6 +148,11 @@ func _ready() -> void:
 	str_spend_btn.pressed.connect(_on_spend_str)
 	con_spend_btn.pressed.connect(_on_spend_con)
 	invest_dim.gui_input.connect(_on_invest_dim_input)
+	_fast_mode_toggle = CheckBox.new()
+	_fast_mode_toggle.text = "Fast Mode"
+	_fast_mode_toggle.button_pressed = bool(_em.get("fast_mode_enabled")) if _em else false
+	_fast_mode_toggle.toggled.connect(_on_fast_mode_toggled)
+	bottom_full.add_child(_fast_mode_toggle)
 
 
 func _connect_inventory_signals() -> void:
@@ -237,7 +251,9 @@ func _refresh_labels() -> void:
 
 	var max_hp := _get_effective_max_hp()
 	var hp_now: int = _em.player_hp_carry if _em.player_hp_carry >= 0 else max_hp
-	encounter_label.text = "Next: %s" % _em.get_encounter_label()
+	encounter_label.text = "Next: %s" % _em.get_forest_corner_label()
+	if _rumor_label:
+		_rumor_label.text = _em.get_known_checks_hint()
 
 	line_hp.text = "Health: %d / %d" % [hp_now, max_hp]
 	line_energy.text = "Energy: %d / %d (each battle)" % [COMBAT_MAX_ENERGY, COMBAT_MAX_ENERGY]
@@ -599,6 +615,11 @@ func _on_ready_pressed() -> void:
 		em.continue_after_camp()
 	else:
 		get_tree().change_scene_to_file("res://scenes/combat/CombatScene.tscn")
+
+
+func _on_fast_mode_toggled(enabled: bool) -> void:
+	if _em:
+		_em.fast_mode_enabled = enabled
 
 
 func _on_rest_pressed() -> void:

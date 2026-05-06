@@ -22,6 +22,9 @@ func _load_skills() -> void:
 	if entity_name == "Commander":
 		paths.append("res://resources/skills/summon_servant.tres")
 		paths.append("res://resources/skills/summon_prospective_knight.tres")
+	elif entity_name == "Feybound":
+		paths.append("res://resources/skills/double_trouble.tres")
+		paths.append("res://resources/skills/devastating_strike.tres")
 	else:
 		paths.append("res://resources/skills/double_trouble.tres")
 		paths.append("res://resources/skills/devastating_strike.tres")

@@ -14,6 +14,7 @@ signal player_block_animation
 signal summon_requested(kind: String)
 signal ally_turn_started(ally)
 signal ally_turn_ended
+signal encounter_info_changed(text: String)
 
 const PLAYER_ATTACK_VISUAL_LEAD_SEC := 0.85
 const ENEMY_ATTACK_VISUAL_LEAD_SEC := 0.36
@@ -27,13 +28,22 @@ var enemies: Array = []
 var ally
 var player_blocking: bool = false
 var turn_number: int = 0
+var encounter_config: Dictionary = {}
+var _hazard_id: String = ""
+var _template_id: String = "default"
+var _wave_triggered: bool = false
 
-func setup(p, enemy_array: Array) -> void:
+func setup(p, enemy_array: Array, config: Dictionary = {}) -> void:
 	player = p
 	enemies = enemy_array
+	encounter_config = config.duplicate(true)
+	_hazard_id = String(encounter_config.get("hazard", ""))
+	_template_id = String(encounter_config.get("template", "default"))
+	_wave_triggered = false
 	player.entity_died.connect(_on_player_died)
 	for e in enemies:
 		e.entity_died.connect(_check_win_condition)
+	encounter_info_changed.emit(get_encounter_brief())
 
 
 func set_ally(new_ally) -> void:
@@ -42,6 +52,8 @@ func set_ally(new_ally) -> void:
 func start_combat() -> void:
 	turn_number = 0
 	log_message.emit("=== Battle Start! ===")
+	if not _hazard_id.is_empty():
+		log_message.emit("Hazard active: %s." % _hazard_id.capitalize())
 	_begin_player_turn()
 
 func get_alive_enemies() -> Array:
@@ -71,8 +83,15 @@ func player_execute_skill(skill, target) -> void:
 	var total_dmg = 0
 	for _i in range(skill.hit_count):
 		var raw = int(player.stats.get_damage() * skill.damage_multiplier * player.get_outgoing_multiplier())
+		raw = _apply_defensive_modifiers(raw)
 		var dealt = target.take_damage(raw)
 		total_dmg += dealt
+	if _hazard_id == "thorns":
+		var thorn_dmg: int = player.take_damage(1)
+		log_message.emit("Thorns bite back for %d damage." % thorn_dmg)
+		if not player.is_alive():
+			entities_updated.emit()
+			return
 
 	log_message.emit(
 		"You attacked %s with %s for %d damage." % [target.entity_name, skill.skill_name, total_dmg]
@@ -104,8 +123,14 @@ func ally_execute_skill(skill, target) -> void:
 	var total_dmg := 0
 	for _i in range(skill.hit_count):
 		var raw = int(ally.stats.get_damage() * skill.damage_multiplier * ally.get_outgoing_multiplier())
+		raw = _apply_defensive_modifiers(raw)
+		if String(player.entity_name) == "Commander":
+			raw = int(round(raw * 1.20))
 		var dealt = target.take_damage(raw)
 		total_dmg += dealt
+	if _hazard_id == "thorns":
+		var ally_thorn: int = ally.take_damage(1)
+		log_message.emit("%s is nicked by thorns for %d." % [ally.entity_name, ally_thorn])
 	log_message.emit("%s used %s on %s for %d damage." % [ally.entity_name, skill.skill_name, target.entity_name, total_dmg])
 	entities_updated.emit()
 	if state == State.WIN or state == State.LOSE:
@@ -169,6 +194,10 @@ func _begin_player_turn() -> void:
 	player_blocking = false
 
 	player.gain_stamina()
+	if String(player.entity_name) == "Feybound" and turn_number <= 3:
+		player.gain_stamina()
+		log_message.emit("Feybound surge: +1 extra stamina.")
+	_apply_hazard_tick()
 	var msgs = player.process_status_effects()
 	for m in msgs: log_message.emit(m)
 
@@ -183,6 +212,12 @@ func _begin_player_turn() -> void:
 func _begin_enemy_turn() -> void:
 	state = State.ENEMY_TURN
 	enemy_turn_started.emit()
+	if _template_id == "waves" and not _wave_triggered and turn_number >= 3:
+		_wave_triggered = true
+		log_message.emit("A second wave surges through the enemy line!")
+		for enemy in enemies:
+			if enemy.is_alive():
+				enemy.heal(4)
 
 	for enemy in enemies:
 		if not enemy.is_alive():
@@ -222,7 +257,11 @@ func _begin_enemy_turn() -> void:
 		var raw = int(enemy.stats.get_damage() * skill.damage_multiplier * enemy.get_outgoing_multiplier())
 		if target == player and player_blocking:
 			raw = maxi(1, int(raw * 0.5))
+		raw = _apply_defensive_modifiers(raw)
 		var dealt = target.take_damage(raw)
+		if _hazard_id == "thorns":
+			var enemy_thorn: int = enemy.take_damage(1)
+			log_message.emit("%s takes %d thorn damage." % [enemy.entity_name, enemy_thorn])
 
 		if target == player and player_blocking:
 			log_message.emit(
@@ -286,5 +325,46 @@ func _check_win_condition() -> void:
 
 func _on_player_died() -> void:
 	state = State.LOSE
+	if player != null:
+		player.current_hp = 0
+		player.hp_changed.emit(0, player.stats.get_max_hp())
 	log_message.emit("You have fallen...")
+	entities_updated.emit()
 	combat_ended.emit(false)
+
+
+func _apply_hazard_tick() -> void:
+	if _hazard_id == "flames":
+		var pool: Array = [player]
+		for e in enemies:
+			if e.is_alive():
+				pool.append(e)
+		if ally != null and ally.is_alive():
+			pool.append(ally)
+		if pool.is_empty():
+			return
+		var idx: int = randi() % pool.size()
+		var target = pool[idx]
+		var dealt: int = target.take_damage(1)
+		log_message.emit("Flames scorch %s for %d damage." % [target.entity_name, dealt])
+	elif _hazard_id == "spring_blessing":
+		var heal_amt: int = 2
+		player.heal(heal_amt)
+		log_message.emit("Spring blessing restores %d HP." % heal_amt)
+
+
+func _apply_defensive_modifiers(raw: int) -> int:
+	if _hazard_id == "ward" and turn_number <= 2:
+		return maxi(1, int(round(float(raw) * 0.8)))
+	return raw
+
+
+func get_encounter_brief() -> String:
+	var bits: PackedStringArray = []
+	if not _template_id.is_empty() and _template_id != "default":
+		bits.append("Template: %s" % _template_id.capitalize())
+	if not _hazard_id.is_empty():
+		bits.append("Hazard: %s" % _hazard_id.capitalize())
+	if bits.is_empty():
+		return "Template: Standard"
+	return " | ".join(bits)

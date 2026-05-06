@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "bandits_chestpiece"
+display_name = "Bandit's Chestpiece"
+description = "Layered scraps and plates that reward calculated aggression."
+item_kind = 0
+equip_slot = 2
+rarity = 2
+con_bonus = 2
+max_hp_bonus = 18
+block_reduction_bonus = 0.05
+tags = PackedStringArray("boss_craft", "bandit", "chestpiece")
