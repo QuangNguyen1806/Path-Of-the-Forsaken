@@ -54,7 +54,7 @@ func _ready() -> void:
 	var run_stats: Node = get_node_or_null("/root/RunStats")
 	var coins_earned: int = run_stats.finalize_coin_payout(true) if run_stats and run_stats.has_method("finalize_coin_payout") else 0
 	var recap: Dictionary = run_stats.get_recap_dict() if run_stats and run_stats.has_method("get_recap_dict") else {}
-	body.text = "The Forsaken Lord falls. The road is quiet at last.\n\nDamage dealt: %d\nEnemies defeated: %d\nForsaken Coins earned: %d"
+	body.text = "The Ashen Dragon falls. The final gate is broken.\n\nDamage dealt: %d\nEnemies defeated: %d\nForsaken Coins earned: %d"
 	body.text = body.text % [
 		int(recap.get("total_damage_dealt", 0)),
 		int(recap.get("enemies_killed", 0)),

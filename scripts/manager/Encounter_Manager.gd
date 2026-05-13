@@ -117,6 +117,7 @@ func start_run() -> void:
 	if meta and meta.has_method("get_run_start_bonuses"):
 		var boons: Dictionary = meta.get_run_start_bonuses()
 		player_power += int(boons.get("power_flat", 0))
+		unspent_points += int(boons.get("unspent_points_flat", 0))
 		player_hp_carry = -1
 
 	if run_config and run_config.has_method("has_modifier"):
@@ -139,8 +140,18 @@ func next_encounter_or_camp() -> void:
 	print("[EncounterManager] TOTAL_ENCOUNTERS = ", TOTAL_ENCOUNTERS)
 
 	if current_encounter >= TOTAL_ENCOUNTERS:
-		print("[EncounterManager] All encounters done → going to VICTORY")
-		_go_to_victory()
+		if has_defeated_final_dragon():
+			print("[EncounterManager] All encounters done and dragon defeated → going to VICTORY")
+			_go_to_victory()
+			return
+		pending_boss_event_id = EventLibrary.get_act_boss_event_id(ACT_COUNT)
+		current_encounter = TOTAL_ENCOUNTERS - 1
+		print("[EncounterManager] Victory blocked until dragon is defeated → forcing final boss route")
+		if should_skip_camp():
+			_go_to_route()
+		else:
+			_go_to_camp()
+		return
 	else:
 		var run_stats: Node = get_node_or_null("/root/RunStats")
 		if run_stats and run_stats.has_method("update_progress"):
@@ -491,7 +502,7 @@ func xp_to_next_level() -> int:
 # ── Scene transitions ──────────────────────────────────────────────────────────
 
 func _go_to_combat() -> void:
-	if current_encounter >= TOTAL_ENCOUNTERS and event_combat_override.is_empty() and event_combat_config.is_empty():
+	if current_encounter >= TOTAL_ENCOUNTERS and event_combat_override.is_empty() and event_combat_config.is_empty() and has_defeated_final_dragon():
 		EventDebug.log("CombatTransition", "_go_to_combat blocked after final encounter → victory")
 		_go_to_victory()
 		return
@@ -669,6 +680,15 @@ func get_run_debug_snapshot() -> Dictionary:
 		"encounters_in_act": encounters_in_act,
 		"encounters_required": get_encounters_required_for_current_act(),
 		"pending_boss_event_id": pending_boss_event_id,
+		"dragon_defeated": has_defeated_final_dragon(),
 		"run_flags": run_flags.duplicate(true),
 		"run_counters": run_counters.duplicate(true),
 	}
+
+
+func mark_final_dragon_defeated() -> void:
+	set_flag("dragon_final_boss_defeated")
+
+
+func has_defeated_final_dragon() -> bool:
+	return has_flag("dragon_final_boss_defeated")

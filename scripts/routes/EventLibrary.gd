@@ -30,6 +30,7 @@ const _IMG_CARAVAN_AMBUSH: String = "res://resources/assets/routeimage/caravan_a
 const _IMG_MERCENARY_OATH: String = "res://resources/assets/routeimage/mercenary_oath.png"
 const _IMG_DEBT_COLLECTORS: String = "res://resources/assets/routeimage/debt_collectors.png"
 const _IMG_LAST_CAMPFIRE: String = "res://resources/assets/routeimage/last_campfire.png"
+const _IMG_DRAGON: String = "res://resources/assets/routeimage/dragon.png"
 
 static var _events: Dictionary = {}
 static var _inited: bool = false
@@ -90,9 +91,9 @@ static func get_act_boss_event_id(act: int) -> String:
 		2:
 			return "evt_boss_haunted"
 		3:
-			return "evt_boss_strange_man"
+			return "evt_boss_dragon"
 		_:
-			return "evt_boss_strange_man"
+			return "evt_boss_dragon"
 
 
 static func get_event_checks(event_id: String) -> Array[Dictionary]:
@@ -229,10 +230,6 @@ static func _build_pool() -> void:
 		_w("evt_forked_stream", 8, "Forked Stream", "Two crossings promise very different fights.", _IMG_FORKED_STREAM, 0, {"act": 1, "category": "combat_only"}),
 		_w("evt_witch_debt", 8, "Debt Comes Due", "The witch remembers the ring.", _IMG_WITCH_DEBT, 0, {"act": 2, "category": "story", "requires_flag": "has_cursed_ring", "arc_id": "forest_debt"}),
 		_w("evt_ring_resolution", 6, "Ring Resolution", "Settle the ring's debt before it settles yours.", _IMG_RING_RESOLUTION, 0, {"act": 2, "category": "story", "requires_flag": "has_cursed_ring", "once_per_run": true, "arc_id": "forest_debt"}),
-		_w("evt_fey", 7, "Fey Wanderer", "A smiling wanderer offers strange lessons.", _IMG_CAMP, 0, {"act": 2, "category": "subclass", "once_per_run": true}),
-		_w("evt_runestone", 8, "Runestone Circle", "A humming ring of carved stones.", _IMG_CAMP, 0, {"act": 2, "category": "risk", "arc_id": "relic_arc"}),
-		_w("evt_boulder", 8, "Boulder Blockade", "A boulder blocks your path.", _IMG_CAMP, 0, {"act": 2, "category": "risk", "arc_id": "relic_arc"}),
-		_w("evt_haunted", 7, "Haunted Clearing", "A pale clearing that does not like visitors.", _IMG_CAMP, 0, {"act": 2, "category": "combat_only"}),
 		_w("evt_relic_smuggler", 6, "Relic Smuggler", "A smuggler carries forbidden relic stock through the trees.", _IMG_RELIC_SMUGGLER, 0, {"act": 2, "category": "risk", "arc_id": "relic_arc"}),
 		_w("evt_echoing_shrine", 7, "Echoing Shrine", "A shrine hums in tones that test your body.", _IMG_ECHOING_SHRINE, 0, {"act": 2, "category": "story"}),
 		_w("evt_caravan_ambush", 6, "Caravan Ambush", "Wagons burn while raiders close in.", _IMG_CARAVAN_AMBUSH, 0, {"act": 2, "category": "combat_only"}),
@@ -245,6 +242,7 @@ static func _build_pool() -> void:
 		_w("evt_boss_king_forest", 100, "Boss: Group of Evil Bandits", "A ruthless bandit crew locks down the forest road.", _IMG_FOREST_BANDITS, 0, {"act": 1, "category": "boss", "is_boss": true, "once_per_run": true}),
 		_w("evt_boss_haunted", 100, "Boss: Haunted Clearing", "The clearing itself rises to strike you down.", _IMG_HAUNTED_BOSS, 0, {"act": 2, "category": "boss", "is_boss": true, "once_per_run": true}),
 		_w("evt_boss_strange_man", 100, "Boss: The Strange Man", "The final debt collector waits at the treeline.", _IMG_STRANGE_MAN, 0, {"act": 3, "category": "boss", "is_boss": true, "once_per_run": true}),
+		_w("evt_boss_dragon", 100, "Boss: The Ashen Dragon", "A colossal dragon coils around the final gate and burns the road itself.", _IMG_DRAGON, 0, {"act": 3, "category": "boss", "is_boss": true, "once_per_run": true}),
 	]
 
 
@@ -882,7 +880,7 @@ static func _build_events() -> void:
 				"Hail! Have you come to explore this wondrous part of the forest too? The stranger steps from a curtain of hanging moss as if the forest itself had parted for him. His voice is honey over steel — warm, musical, and a little too interested in your breath. \"I seek out places like this wherever I go,\" he says, turning a palm toward the bruised-purple light that filters through the canopy. \"Old roads remember old bargains. I can teach you my ways if you wish to learn — how to read the lie in a bird's call, how to walk so the roots do not gossip. Or…\" He tilts his head; his eyes glitter with something that is not quite mischief and not quite mercy. \"You could simply take what the wild offers and be on your way. The wood always charges interest either way.\"",
 				[
 					{
-						"label": "Accept the fey pact (become Feybound)",
+						"label": "Accept the fey pact (+1 stat point and a small heal)",
 						"outcome": "subclass_fey",
 						"once_per_run": true,
 					},
@@ -1563,6 +1561,17 @@ static func _build_events() -> void:
 				"The Strange Man",
 				"He waited at the last treeline. \"You came farther than most,\" he says, drawing steel.",
 				[_cc("Final duel", "strange_boss")],
+			),
+		},
+	}
+	_events["evt_boss_dragon"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_DRAGON,
+				"The Ashen Dragon",
+				"The forest opens into scorched stone. A dragon older than the road lifts its head, wings blotting out the moonlight.",
+				[_cc("Face the true final boss", "dragon_final_boss")],
 			),
 		},
 	}

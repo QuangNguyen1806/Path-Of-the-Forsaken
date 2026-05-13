@@ -64,6 +64,9 @@ static func config_for_route_event(key: String, battle_mod: String = "") -> Dict
 		"strange_boss":
 			hazard_id = "flames" if battle_mod.is_empty() else battle_mod
 			template_id = "glass_cannon"
+		"dragon_final_boss":
+			hazard_id = "flames" if battle_mod.is_empty() else battle_mod
+			template_id = "tank_support"
 		_:
 			pass
 	var cfg := {"team": team, "template": template_id, "hazard": hazard_id}
@@ -539,6 +542,21 @@ static func templates_for_route_event(key: String) -> Array:
 					"block_chance": 0.10, "block_dr": 0.24,
 					"skills": ["res://resources/skills/strike.tres", "res://resources/skills/stab.tres", "res://resources/skills/double_trouble.tres"],
 					"xp": 42, "gold": 26, "sprite_type": "strange_man_ref"
+				}
+			)
+		"dragon_final_boss":
+			out.append(
+				{
+					"name": "Ancient Ashen Dragon",
+					"hp": 190, "dmg": 8, "stamina": 8,
+					"block_chance": 0.18, "block_dr": 0.45,
+					"skills": [
+						"res://resources/skills/dragon_bite.tres",
+						"res://resources/skills/dragon_claw_combo.tres",
+						"res://resources/skills/dragon_tail_slam.tres",
+						"res://resources/skills/dragon_fire_breath.tres",
+					],
+					"xp": 150, "gold": 90, "sprite_type": "dragon"
 				}
 			)
 		"boss_lite", "hunter":

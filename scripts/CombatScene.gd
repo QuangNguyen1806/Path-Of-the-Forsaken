@@ -40,7 +40,7 @@ var _player_sprite_anchor: Node2D
 var _enemy_sprite_anchors: Array[Node2D] = []
 var _ally_sprite_anchor: Node2D
 var _ally_node: Node
-var _player_animator: AnimatedSprite2D
+var _player_animator: Node2D
 var _player_home_position: Vector2 = Vector2.ZERO
 var _last_player_hp: int = -1
 var _attack_anim_running: bool = false
@@ -94,7 +94,7 @@ func _ready() -> void:
 	if knight_anim_script:
 		_player_sprite_anchor = Node2D.new()
 		stage.add_child(_player_sprite_anchor)
-		_player_animator = knight_anim_script.new() as AnimatedSprite2D
+		_player_animator = knight_anim_script.new() as Node2D
 		if _player_animator:
 			_player_animator.name = "KnightAnimator"
 			_player_sprite_anchor.add_child(_player_animator)
@@ -260,6 +260,8 @@ func _on_combat_ended(player_won: bool) -> void:
 	var run_inventory: Node = get_node_or_null("/root/RunInventory")
 
 	if player_won:
+		if em and _is_dragon_boss_fight() and em.has_method("mark_final_dragon_defeated"):
+			em.call("mark_final_dragon_defeated")
 		var rolled_drops: Array[Dictionary] = []
 		for enemy in enemies_node.get_children():
 			if enemy.loot_table == null:
@@ -299,6 +301,12 @@ func _grant_boss_soul_drop(run_inventory: Node) -> void:
 	var names: PackedStringArray = []
 	for enemy in enemies_node.get_children():
 		names.append(String(enemy.entity_name))
+	if "Ancient Ashen Dragon" in names:
+		run_inventory.call("add_item", "dragon_hide", 3)
+		var toast_d: Node = get_node_or_null("/root/LootToast")
+		if toast_d and toast_d.has_method("show_message"):
+			toast_d.call("show_message", "+Dragon Hide x3")
+		return
 	if "Bandit Captain" in names or "Bandit Brute" in names or "Bandit Lancer" in names:
 		run_inventory.call("add_item", "bandit_soul", 1)
 		var toast: Node = get_node_or_null("/root/LootToast")
@@ -316,6 +324,18 @@ func _grant_boss_soul_drop(run_inventory: Node) -> void:
 		var toast_s: Node = get_node_or_null("/root/LootToast")
 		if toast_s and toast_s.has_method("show_message"):
 			toast_s.call("show_message", "+Strange Soul")
+
+
+func _is_dragon_boss_fight() -> bool:
+	var team: Array = _encounter_config.get("team", [])
+	for t in team:
+		var d: Dictionary = t as Dictionary
+		if String(d.get("sprite_type", "")) == "dragon":
+			return true
+	for enemy in enemies_node.get_children():
+		if String(enemy.entity_name).to_lower().find("dragon") >= 0:
+			return true
+	return false
 
 
 func _show_game_over() -> void:
@@ -340,7 +360,7 @@ func _on_player_skill_animation(skill_name: String, target) -> void:
 func _run_player_skill_animation(skill_name: String, target) -> void:
 	if _player_animator == null or _player_sprite_anchor == null:
 		return
-	if _player_animator.get("animation") == "dead":
+	if _player_animator.has_method("is_dead_locked") and bool(_player_animator.call("is_dead_locked")):
 		return
 	_anim_log("run player skill anim -> %s" % skill_name)
 	_attack_anim_running = true
@@ -470,6 +490,12 @@ func _on_enemy_skill_animation(skill_name: String, enemy) -> void:
 
 
 func _run_enemy_skill_animation(skill_name: String, anchor: Node2D) -> void:
+	if anchor.get_child_count() > 0:
+		var sprite := anchor.get_child(0)
+		if sprite and sprite.has_method("play_attack_animation_for_skill"):
+			sprite.call("play_attack_animation_for_skill", skill_name)
+		elif sprite and sprite.has_method("play_attack_animation"):
+			sprite.call("play_attack_animation")
 	var home := anchor.position
 	var attack_pos := _player_home_position + Vector2(enemy_attack_offset_px, 0.0)
 	_anim_log("enemy attack anim -> %s" % skill_name)
