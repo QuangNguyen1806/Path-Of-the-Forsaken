@@ -5,12 +5,12 @@
 [resource]
 script = ExtResource("1_item")
 item_id = "strange_necklace_charm"
-display_name = "Strange Necklace Charm"
-description = "A quiet talisman that keeps your stance sharp under pressure."
+display_name = "Silent Verdict Accessory"
+description = "An austere accessory that rewards flawless timing."
 item_kind = 0
 equip_slot = 6
 rarity = 3
 str_bonus = 2
 block_chance_bonus = 0.02
 block_reduction_bonus = 0.04
-tags = PackedStringArray("boss_craft", "strange", "charm")
+tags = PackedStringArray("boss_craft", "strange", "accessory")

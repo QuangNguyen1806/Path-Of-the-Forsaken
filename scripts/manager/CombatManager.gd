@@ -35,12 +35,20 @@ var _template_id: String = "default"
 var _wave_triggered: bool = false
 var _run_cfg: Node
 var _enemy_intents: Dictionary = {}
+var _combat_hooks: Dictionary = {}
+var _first_attack_spent: bool = false
+var _skip_enemy_turn_once_available: bool = false
+var _shadow_applied: bool = false
 
 func setup(p, enemy_array: Array, config: Dictionary = {}) -> void:
 	player = p
 	enemies = enemy_array
 	_run_cfg = get_node_or_null("/root/RunConfig")
 	_enemy_intents.clear()
+	_combat_hooks = {}
+	_first_attack_spent = false
+	_skip_enemy_turn_once_available = false
+	_shadow_applied = false
 	encounter_config = config.duplicate(true)
 	_hazard_id = String(encounter_config.get("hazard", ""))
 	_template_id = String(encounter_config.get("template", "default"))
@@ -51,6 +59,7 @@ func setup(p, enemy_array: Array, config: Dictionary = {}) -> void:
 		e.entity_died.connect(_on_enemy_died_for_stats)
 		e.entity_died.connect(_on_enemy_died_intent_refresh)
 	encounter_info_changed.emit(get_encounter_brief())
+	_load_boon_hooks()
 
 
 func set_ally(new_ally) -> void:
@@ -58,6 +67,7 @@ func set_ally(new_ally) -> void:
 
 func start_combat() -> void:
 	turn_number = 0
+	_first_attack_spent = false
 	log_message.emit("=== Battle Start! ===")
 	if not _hazard_id.is_empty():
 		log_message.emit("Hazard active: %s." % _hazard_id.capitalize())
@@ -91,9 +101,13 @@ func player_execute_skill(skill, target) -> void:
 	var total_dmg = 0
 	for _i in range(skill.hit_count):
 		var raw = int(player.stats.get_damage() * skill.damage_multiplier * player.get_outgoing_multiplier())
+		if not _first_attack_spent:
+			raw += int(_combat_hooks.get("first_attack_flat_bonus", 0))
+		raw = int(round(float(raw) * _lore_damage_multiplier()))
 		raw = _apply_defensive_modifiers(raw)
 		var dealt = target.take_damage(raw)
 		total_dmg += dealt
+	_first_attack_spent = true
 	if _hazard_id == "thorns":
 		var thorn_dmg: int = player.take_damage(1)
 		log_message.emit("Thorns bite back for %d damage." % thorn_dmg)
@@ -133,6 +147,7 @@ func ally_execute_skill(skill, target) -> void:
 	var total_dmg := 0
 	for _i in range(skill.hit_count):
 		var raw = int(ally.stats.get_damage() * skill.damage_multiplier * ally.get_outgoing_multiplier())
+		raw = int(round(float(raw) * _lore_damage_multiplier()))
 		raw = _apply_defensive_modifiers(raw)
 		if String(player.entity_name) == "Commander":
 			raw = int(round(raw * 1.20))
@@ -212,6 +227,7 @@ func _begin_player_turn() -> void:
 	turn_number += 1
 	state = State.AWAITING_PLAYER
 	player_blocking = false
+	_apply_shadow_corruption_once()
 
 	player.gain_stamina()
 	_apply_hazard_tick()
@@ -228,6 +244,11 @@ func _begin_player_turn() -> void:
 	player_turn_started.emit()
 
 func _begin_enemy_turn() -> void:
+	if _skip_enemy_turn_once_available:
+		_skip_enemy_turn_once_available = false
+		log_message.emit("Void Resonance distorts time — enemies lose this turn.")
+		_begin_player_turn()
+		return
 	state = State.ENEMY_TURN
 	enemy_turn_started.emit()
 	if _template_id == "waves" and not _wave_triggered and turn_number >= 3:
@@ -427,10 +448,15 @@ func _on_player_died() -> void:
 	var run_stats: Node = get_node_or_null("/root/RunStats")
 	if player != null and meta and meta.has_method("get_run_start_bonuses") and run_stats and run_stats.has_method("can_consume_revive"):
 		var boons: Dictionary = meta.get_run_start_bonuses()
-		if bool(boons.get("one_time_revive", false)) and bool(run_stats.call("can_consume_revive")):
+		var revive_count: int = int(boons.get("one_time_revive_count", 0))
+		if revive_count > 0 and bool(run_stats.call("can_consume_revive", revive_count)):
+			var hooks: Dictionary = boons.get("combat_hooks", {})
+			var max_hp_boost: int = int(hooks.get("revive_grants_max_hp_flat", 0))
+			if max_hp_boost > 0:
+				player.stats.max_hp += max_hp_boost
 			player.current_hp = 1
 			player.hp_changed.emit(1, player.stats.get_max_hp())
-			log_message.emit("Survivor's Blood revives you at 1 HP!")
+			log_message.emit("Survivor's Blood drags you back to your feet.")
 			entities_updated.emit()
 			return
 	state = State.LOSE
@@ -490,6 +516,17 @@ func _on_enemy_died_for_stats() -> void:
 	var run_stats: Node = get_node_or_null("/root/RunStats")
 	if run_stats and run_stats.has_method("record_enemy_kill"):
 		run_stats.call("record_enemy_kill")
+	if player != null and player.is_alive():
+		if turn_number <= 3:
+			var bloodlust_heal: int = int(_combat_hooks.get("bloodlust_heal_on_early_kill", 0))
+			if bloodlust_heal > 0:
+				player.heal(bloodlust_heal)
+				log_message.emit("Bloodlust surges: +%d HP." % bloodlust_heal)
+		var stamina_gain: int = int(_combat_hooks.get("steel3_kill_stamina", 0))
+		if stamina_gain > 0 and int(_steel_tag_count()) >= 3:
+			player.current_stamina = mini(player.stats.max_stamina, player.current_stamina + stamina_gain)
+			player.stamina_changed.emit(player.current_stamina, player.stats.max_stamina)
+			log_message.emit("Iron Tide grants +%d stamina." % stamina_gain)
 
 
 func _record_player_damage(total_dmg: int) -> void:
@@ -502,3 +539,57 @@ func _record_player_damage(total_dmg: int) -> void:
 
 func _on_enemy_died_intent_refresh() -> void:
 	_plan_enemy_intents()
+
+
+func _load_boon_hooks() -> void:
+	var meta: Node = get_node_or_null("/root/MetaProgression")
+	if meta == null or not meta.has_method("get_run_start_bonuses"):
+		return
+	var boons: Dictionary = meta.get_run_start_bonuses()
+	_combat_hooks = boons.get("combat_hooks", {})
+	var tags: Dictionary = boons.get("tag_counts", {})
+	var void_count: int = int(tags.get("void", 0))
+	if bool(_combat_hooks.get("void2_shadowmarked_skip_enemy_turn_once", false)) and void_count >= 2:
+		var em: Node = get_node_or_null("/root/EncounterManager")
+		if em and em.has_method("has_flag") and bool(em.call("has_flag", "shadowmarked")):
+			_skip_enemy_turn_once_available = true
+
+
+func _lore_damage_multiplier() -> float:
+	var per_shard: float = float(_combat_hooks.get("damage_mult_per_lore_shard", 0.0))
+	if per_shard <= 0.0:
+		return 1.0
+	var rs: Node = get_node_or_null("/root/RunStats")
+	if rs == null:
+		return 1.0
+	var lore_count: int = int((rs as Node).get("lore_shards").size()) if rs.get("lore_shards") != null else 0
+	return 1.0 + (per_shard * float(lore_count))
+
+
+func _steel_tag_count() -> int:
+	var meta: Node = get_node_or_null("/root/MetaProgression")
+	if meta == null or not meta.has_method("get_run_start_bonuses"):
+		return 0
+	var boons: Dictionary = meta.get_run_start_bonuses()
+	var tags: Dictionary = boons.get("tag_counts", {})
+	return int(tags.get("steel", 0))
+
+
+func _apply_shadow_corruption_once() -> void:
+	if _shadow_applied:
+		return
+	var em: Node = get_node_or_null("/root/EncounterManager")
+	if em == null or not em.has_method("has_flag"):
+		return
+	if not bool(em.call("has_flag", "killed_messenger")):
+		return
+	var power_bonus: int = int(_combat_hooks.get("shadow_corrupt_power_flat", 0))
+	var hp_delta: int = int(_combat_hooks.get("shadow_corrupt_max_hp_flat", 0))
+	if power_bonus == 0 and hp_delta == 0:
+		return
+	player.stats.str_stat += power_bonus
+	player.stats.max_hp += hp_delta
+	player.current_hp = mini(player.current_hp, player.stats.get_max_hp())
+	player.hp_changed.emit(player.current_hp, player.stats.get_max_hp())
+	log_message.emit("Accord's Shadow twists your strength.")
+	_shadow_applied = true

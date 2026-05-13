@@ -44,47 +44,47 @@ const RECIPES := [
 	},
 	{
 		"item_id": "bandits_blade",
-		"display_name": "Bandit's Blade",
+		"display_name": "Ravager Cutlass",
 		"requirements": {"bandit_soul": 1},
 	},
 	{
 		"item_id": "bandits_chestpiece",
-		"display_name": "Bandit's Chestpiece",
+		"display_name": "Bandit War Hood",
 		"requirements": {"bandit_soul": 1},
 	},
 	{
 		"item_id": "bandits_necklace_charm",
-		"display_name": "Bandit's Necklace Charm",
+		"display_name": "Highway Boots",
 		"requirements": {"bandit_soul": 1},
 	},
 	{
 		"item_id": "haunted_blade",
-		"display_name": "Haunted Blade",
+		"display_name": "Gravebound Greaves",
 		"requirements": {"haunted_soul": 1},
 	},
 	{
 		"item_id": "haunted_chestpiece",
-		"display_name": "Haunted Chestpiece",
+		"display_name": "Wraithguard Cuirass",
 		"requirements": {"haunted_soul": 1},
 	},
 	{
 		"item_id": "haunted_necklace_charm",
-		"display_name": "Haunted Necklace Charm",
+		"display_name": "Mourning Sigil",
 		"requirements": {"haunted_soul": 1},
 	},
 	{
 		"item_id": "strange_blade",
-		"display_name": "Strange Blade",
+		"display_name": "Duelist's Proof",
 		"requirements": {"strange_soul": 1},
 	},
 	{
 		"item_id": "strange_chestpiece",
-		"display_name": "Strange Chestpiece",
+		"display_name": "Arbiter Visor",
 		"requirements": {"strange_soul": 1},
 	},
 	{
 		"item_id": "strange_necklace_charm",
-		"display_name": "Strange Necklace Charm",
+		"display_name": "Silent Verdict Accessory",
 		"requirements": {"strange_soul": 1},
 	},
 ]

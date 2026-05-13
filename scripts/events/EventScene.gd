@@ -184,6 +184,10 @@ func _refresh_step() -> void:
 
 	_title.text = String(st.get("title", "Event"))
 	_body_label.text = String(st.get("body", ""))
+	if _body_label.text.find("{echo_line}") >= 0:
+		var meta: Node = get_node_or_null("/root/MetaProgression")
+		var echo_line: String = meta.get_echo_line() if meta and meta.has_method("get_echo_line") else "A cracked marker mutters: \"The road remembers more than it admits.\""
+		_body_label.text = _body_label.text.replace("{echo_line}", echo_line)
 	var seen_count: int = int(_em.call("get_event_seen_count", eid)) if _em.has_method("get_event_seen_count") else 0
 	if bool(_em.get("fast_mode_enabled")) and seen_count > 1 and _body_label.text.length() > 220:
 		_body_label.text = _body_label.text.substr(0, 220) + "..."
@@ -195,6 +199,12 @@ func _refresh_step() -> void:
 	var chs: Array = st.get("choices", [])
 	for ch in chs:
 		var cdict: Dictionary = ch
+		var req_flag: String = String(cdict.get("requires_flag", ""))
+		if not req_flag.is_empty() and (not _em.has_method("has_flag") or not bool(_em.call("has_flag", req_flag))):
+			continue
+		var forbid_flag: String = String(cdict.get("requires_not_flag", ""))
+		if not forbid_flag.is_empty() and _em.has_method("has_flag") and bool(_em.call("has_flag", forbid_flag)):
+			continue
 		var btn := Button.new()
 		btn.text = String(cdict.get("label", "…"))
 		btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -222,6 +232,13 @@ func _load_png_texture(path: String) -> Texture2D:
 func _stat_value(kind: String) -> int:
 	var s: int = int(_em.player_power)
 	var co: int = int(_em.player_con)
+	var meta: Node = get_node_or_null("/root/MetaProgression")
+	if meta and meta.has_method("get_run_start_bonuses"):
+		var boons: Dictionary = meta.get_run_start_bonuses()
+		var bonus: int = int(boons.get("check_bonus_flat", 0))
+		if bonus > 0 and String(_em.player_class) == "Knight":
+			s += bonus
+			co += bonus
 	match kind:
 		"STR":
 			return s
@@ -238,6 +255,24 @@ func _stat_value(kind: String) -> int:
 func _on_choice(choice: Dictionary) -> void:
 	EventDebug.log("EventScene", "player choice (raw dict)", choice)
 	_apply_choice_metadata(choice)
+	if choice.has("counter_key"):
+		var ckey: String = String(choice.get("counter_key", ""))
+		var threshold: int = int(choice.get("counter_threshold", 1))
+		var now: int = _em.get_counter(ckey) if _em.has_method("get_counter") else 0
+		var next_step: String = String(choice.get("counter_below_next", "")) if now < threshold else String(choice.get("counter_at_least_next", ""))
+		if not next_step.is_empty():
+			_em.active_event_step_id = next_step
+			_refresh_step()
+			return
+	if choice.has("roll_chance"):
+		var chance: float = clampf(float(choice.get("roll_chance", 0.5)), 0.0, 1.0)
+		var passed: bool = randf() < chance
+		var next_key: String = "roll_pass_next" if passed else "roll_fail_next"
+		var roll_next: String = String(choice.get(next_key, ""))
+		if not roll_next.is_empty():
+			_em.active_event_step_id = roll_next
+			_refresh_step()
+			return
 	if choice.has("check"):
 		var k: String = String(choice.get("check", "STR"))
 		var th: int = int(choice.get("threshold", 0))
@@ -326,9 +361,16 @@ func _on_choice(choice: Dictionary) -> void:
 			EventDebug.log("EventScene", "outcome: subclass_commander", {"player_class": _em.player_class})
 			_then_combat({"then_combat": ""})
 		"subclass_fey":
-			_em.player_class = "Feybound"
-			_show_banner("Subclass changed: Feybound")
-			_show_loot_toast("You become Feybound")
+			_em.unspent_points += 1
+			var max_hp: int = _em.get_effective_max_hp_for_run()
+			var hp_now: int = int(_em.player_hp_carry) if int(_em.player_hp_carry) >= 0 else max_hp
+			var heal_amt: int = 8
+			_em.player_hp_carry = mini(max_hp, hp_now + heal_amt)
+			_show_banner("The pact sharpens your instincts (+1 point, +8 HP).")
+			_show_loot_toast("+1 stat point, +8 HP")
+			var rs_fey: Node = get_node_or_null("/root/RunStats")
+			if rs_fey and rs_fey.has_method("record_healed"):
+				rs_fey.call("record_healed", mini(heal_amt, max_hp - hp_now))
 			_then_combat({"then_combat": "forest_soft"})
 		"sword_pull":
 			_resolve_sword_pull()
@@ -350,6 +392,22 @@ func _on_choice(choice: Dictionary) -> void:
 			_em.add_xp(xpa)
 			_show_banner("+%d XP" % xpa)
 			EventDebug.log("EventScene", "outcome: add_xp", {"amount": xpa, "then_combat": choice.get("then_combat", "")})
+			_then_combat(choice)
+		"lore_shard":
+			var shard_id: String = String(choice.get("shard_id", ""))
+			var lore_text: String = String(choice.get("lore_text", ""))
+			var xp_gain: int = int(choice.get("xp", 0))
+			if xp_gain > 0:
+				_em.add_xp(xp_gain)
+			var rs_lore: Node = get_node_or_null("/root/RunStats")
+			if rs_lore and rs_lore.has_method("record_lore_shard"):
+				rs_lore.call("record_lore_shard", shard_id, lore_text)
+			_show_banner("Memory shard recorded.")
+			_show_loot_toast("+Lore: %s" % shard_id)
+			if choice.has("next_step") and not String(choice.get("next_step", "")).is_empty():
+				_em.active_event_step_id = String(choice.get("next_step", ""))
+				_refresh_step()
+				return
 			_then_combat(choice)
 		"add_points":
 			_em.unspent_points += 1
@@ -404,6 +462,11 @@ func _apply_choice_metadata(choice: Dictionary) -> void:
 	var grant_flag: String = String(choice.get("grants_flag", ""))
 	if not grant_flag.is_empty():
 		_em.set_flag(grant_flag)
+	var grant_flags: Array = choice.get("grants_flags", [])
+	for f in grant_flags:
+		var flag_id: String = String(f)
+		if not flag_id.is_empty():
+			_em.set_flag(flag_id)
 	var clear_flag: String = String(choice.get("clears_flag", ""))
 	if not clear_flag.is_empty():
 		_em.clear_flag(clear_flag)
@@ -481,6 +544,11 @@ func _after_loot(choice: Dictionary, _ri) -> void:
 
 
 func _then_combat(choice: Dictionary) -> void:
+	if _em and _em.has_method("has_flag") and bool(_em.call("has_flag", "skip_next_combat")):
+		_em.clear_flag("skip_next_combat")
+		_show_banner("You avoid one ambush tonight.")
+		_em.next_encounter_or_camp()
+		return
 	var fk: String = String(choice.get("then_combat", "forest_default"))
 	EventDebug.log("EventScene", "_then_combat → finish_event_to_combat", {"fight_key": fk, "from_choice": choice})
 	_em.finish_event_to_combat(fk)

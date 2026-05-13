@@ -8,12 +8,12 @@ var _body: RichTextLabel
 
 const TAB_CONTENT := {
 	"How to Play": "Fight through encounters, manage stamina, and choose routes between battles. Camp appears between combats unless disabled by modifiers.",
-	"Classes": "Knight: balanced start.\nCommander: summons allies.\nFeybound: burst-focused spells.\nRogue: unlocked through boons.",
-	"Subclasses": "Commander and Feybound are advanced variants with alternate skill loads. Rogue unlocks from meta progression.",
+	"Classes": "Knight: the base class used for normal run starts.",
+	"Subclasses": "Commander is a Knight subclass unlocked through event outcomes inside a run.",
 	"Events": "Route events can grant loot, checks, combat setups, or shop branches. Outcomes are driven by EventLibrary data.",
 	"Camp": "Auto-heal on camp entry, optional rest, crafting, and gear management before the next route choice.",
 	"Items & Loot": "Loot tables drive combat rewards and crafting materials. Equipment grants persistent in-run stat bonuses.",
-	"Boons": "Boons are permanent upgrades purchased with Forsaken Coins from the out-of-run shop.",
+	"Perks": "Perks are permanent upgrades purchased with Forsaken Coins from the out-of-run shop.",
 	"Enemies": "Enemy templates are sourced from EnemyPool tiers and route-event overrides.",
 }
 
@@ -79,8 +79,8 @@ func _refresh_tab() -> void:
 		var sample := EnemyPool.get_pool_for_tier(0)
 		for e in sample:
 			text += "- %s\n" % String((e as Dictionary).get("name", "Enemy"))
-	if tab_name == "Boons":
-		text += "\n\nAvailable boons:\n"
+	if tab_name == "Perks":
+		text += "\n\nAvailable perks:\n"
 		for boon in BoonRegistry.get_all():
 			text += "- %s (◈%d)\n" % [String(boon.get("name", "")), int(boon.get("cost", 0))]
 	_body.text = "[b]%s[/b]\n\n%s" % [tab_name, text]

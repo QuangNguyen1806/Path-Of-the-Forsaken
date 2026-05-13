@@ -1,7 +1,7 @@
 extends Node
 
-const DEBUG_SCENES := OS.is_debug_build()
-const DEBUG_ANIM := OS.is_debug_build()
+var DEBUG_SCENES: bool = OS.is_debug_build()
+var DEBUG_ANIM: bool = OS.is_debug_build()
 
 const BG_TEXTURE_PATHS: PackedStringArray = [
 	"res://resources/assets/background/bg_combat_1.png",
@@ -110,6 +110,9 @@ func _setup_player() -> void:
 		player_stats.max_hp += int(boons.get("max_hp_flat", 0))
 		player_stats.max_hp = int(round(float(player_stats.max_hp) * (1.0 + float(boons.get("max_hp_mult", 0.0)))))
 	player_node.stats = player_stats
+	if _em and _em.has_method("has_flag") and bool(_em.call("has_flag", "camp_tired")):
+		player_stats.max_stamina = maxi(1, player_stats.max_stamina - 1)
+		_em.call("clear_flag", "camp_tired")
 
 	if _em:
 		player_node.level = _em.player_level
@@ -174,6 +177,14 @@ func _spawn_enemies_and_sprites() -> void:
 			enemy_hp = maxi(1, int(round(float(enemy_hp) * 0.75)))
 		stats.max_hp = enemy_hp
 		stats.base_damage = template["dmg"]
+		if String(template.get("sprite_type", "")) == "dragon" and _meta and _meta.has_method("get_run_start_bonuses"):
+			var boons: Dictionary = _meta.get_run_start_bonuses()
+			var hooks: Dictionary = boons.get("combat_hooks", {})
+			var tags: Dictionary = boons.get("tag_counts", {})
+			if bool(hooks.get("void3_weaken_final_boss", false)) and int(tags.get("void", 0)) >= 3:
+				stats.base_damage = maxi(1, stats.base_damage - 2)
+				enemy_hp = maxi(1, int(round(float(enemy_hp) * 0.9)))
+				stats.max_hp = enemy_hp
 		stats.max_stamina = template["stamina"]
 		stats.block_chance = template["block_chance"]
 		stats.block_damage_reduction = template["block_dr"]
@@ -310,6 +321,7 @@ func _on_combat_ended(player_won: bool) -> void:
 			_run_inventory.call("apply_loot", rolled_drops)
 		if _run_inventory:
 			_grant_boss_soul_drop(_run_inventory)
+			_grant_flagged_event_rewards(_run_inventory)
 
 		if _em:
 			for enemy in enemies_node.get_children():
@@ -359,6 +371,45 @@ func _is_dragon_boss_fight() -> bool:
 		if String(enemy.entity_name).to_lower().find("dragon") >= 0:
 			return true
 	return false
+
+
+func _grant_flagged_event_rewards(run_inventory: Node) -> void:
+	if _em == null or run_inventory == null or not _em.has_method("has_flag"):
+		return
+	if bool(_em.call("has_flag", "pending_humming_dagger")):
+		run_inventory.call("add_item", "humming_dagger", 1)
+		if _loot_toast and _loot_toast.has_method("show_message"):
+			_loot_toast.call("show_message", "+Humming Dagger")
+		if _em.has_method("clear_flag"):
+			_em.call("clear_flag", "pending_humming_dagger")
+	if bool(_em.call("has_flag", "pending_hollow_torch_loot")):
+		_grant_event_chest_loot(run_inventory)
+		if _em.has_method("clear_flag"):
+			_em.call("clear_flag", "pending_hollow_torch_loot")
+
+
+func _grant_event_chest_loot(run_inventory: Node) -> void:
+	var gold_gain: int = randi_range(12, 28)
+	if _em:
+		_em.player_gold += gold_gain
+	var rs: Node = get_node_or_null("/root/RunStats")
+	if rs and rs.has_method("record_gold_gain"):
+		rs.call("record_gold_gain", gold_gain)
+	var possible: Array[Dictionary] = [
+		{"item_id": "iron_fragment", "qty": 2},
+		{"item_id": "slime_gel", "qty": 2},
+		{"item_id": "goblin_leather", "qty": 1},
+		{"item_id": "bandit_cloth", "qty": 1},
+		{"item_id": "minor_healing_potion", "qty": 1},
+	]
+	possible.shuffle()
+	var drops: Array = [possible[0], possible[1]]
+	var summary: String = String(run_inventory.call("apply_loot", drops))
+	if _loot_toast and _loot_toast.has_method("show_message"):
+		var parts: PackedStringArray = ["+%d gold" % gold_gain]
+		if not summary.is_empty():
+			parts.append(summary)
+		_loot_toast.call("show_message", ", ".join(parts))
 
 
 func _show_game_over() -> void:

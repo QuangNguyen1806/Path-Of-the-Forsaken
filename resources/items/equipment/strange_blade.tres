@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_item")
 item_id = "strange_blade"
-display_name = "Strange Blade"
-description = "A mirror-bright dueling sword that punishes hesitation."
+display_name = "Duelist's Proof"
+description = "A mirror-bright dueling sword that rewards precision."
 item_kind = 0
 equip_slot = 5
 rarity = 3

@@ -2,7 +2,7 @@ extends Node
 
 const THEME_PATH := "res://resources/ui/game_theme.tres"
 const PRE_RUN_SCENE_PATH := "res://scenes/main_menu/PreRunSetup.tscn"
-const BOON_SHOP_SCENE_PATH := "res://scenes/boon_shop/BoonShop.tscn"
+const PERK_SHOP_SCENE_PATH := "res://scenes/boon_shop/BoonShop.tscn"
 const INFO_CODEX_SCENE_PATH := "res://scenes/main_menu/InfoCodex.tscn"
 
 var _coin_label: Label
@@ -56,15 +56,15 @@ func _ready() -> void:
 	title.add_theme_font_size_override("font_size", 42)
 	v.add_child(title)
 
-	var mascot := Label.new()
-	mascot.text = "SQUOME"
-	mascot.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	mascot.add_theme_font_size_override("font_size", 20)
-	mascot.add_theme_color_override("font_color", Color(0.70, 0.88, 0.70))
-	v.add_child(mascot)
+	var subtitle := Label.new()
+	subtitle.text = "The road remembers."
+	subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	subtitle.add_theme_font_size_override("font_size", 20)
+	subtitle.add_theme_color_override("font_color", Color(0.70, 0.88, 0.70))
+	v.add_child(subtitle)
 
 	v.add_child(_make_menu_button("Start Game", _on_start_game_pressed))
-	v.add_child(_make_menu_button("Shop", _on_shop_pressed))
+	v.add_child(_make_menu_button("Perk Shop", _on_shop_pressed))
 	v.add_child(_make_menu_button("Info", _on_info_pressed))
 	v.add_child(_make_menu_button("Quit", _on_quit_pressed))
 
@@ -95,8 +95,8 @@ func _on_start_game_pressed() -> void:
 
 
 func _on_shop_pressed() -> void:
-	if ResourceLoader.exists(BOON_SHOP_SCENE_PATH):
-		get_tree().change_scene_to_file(BOON_SHOP_SCENE_PATH)
+	if ResourceLoader.exists(PERK_SHOP_SCENE_PATH):
+		get_tree().change_scene_to_file(PERK_SHOP_SCENE_PATH)
 
 
 func _on_info_pressed() -> void:

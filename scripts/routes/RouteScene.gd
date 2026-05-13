@@ -56,6 +56,14 @@ func _ready() -> void:
 	title.add_theme_font_size_override("font_size", 26)
 	title.add_theme_color_override("font_color", Color(0.92, 0.9, 0.86))
 	title_box.add_child(title)
+	var build_hint := Label.new()
+	build_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	build_hint.add_theme_font_size_override("font_size", 13)
+	build_hint.add_theme_color_override("font_color", Color(0.73, 0.84, 0.73))
+	build_hint.text = _em.get_build_identity_banner() if _em and _em.has_method("get_build_identity_banner") else ""
+	if build_hint.text.is_empty():
+		build_hint.visible = false
+	title_box.add_child(build_hint)
 	var spacer_r := Control.new()
 	spacer_r.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(spacer_r)

@@ -117,8 +117,15 @@ func start_run() -> void:
 	if meta and meta.has_method("get_run_start_bonuses"):
 		var boons: Dictionary = meta.get_run_start_bonuses()
 		player_power += int(boons.get("power_flat", 0))
+		player_con += int(boons.get("con_flat", 0))
 		unspent_points += int(boons.get("unspent_points_flat", 0))
 		player_hp_carry = -1
+		if run_inventory:
+			var start_items: Dictionary = boons.get("start_items", {})
+			for item_id in start_items.keys():
+				var qty: int = int(start_items.get(item_id, 0))
+				if qty > 0:
+					run_inventory.call("add_item", String(item_id), qty)
 
 	if run_config and run_config.has_method("has_modifier"):
 		if run_config.call("has_modifier", "extra_gold"):
@@ -231,6 +238,9 @@ func sample_route_offer() -> Array[Dictionary]:
 		var seen_penalty: bool = eid in seen_not_picked_ids
 		if seen_penalty:
 			w0 *= SEEN_NOT_PICKED_MULT
+		var seen_count: int = get_event_seen_count(eid)
+		w0 = maxf(1.0, w0 - float(seen_count * 1.5))
+		w0 *= _event_build_bias(eid)
 		var relic_stress: int = get_counter("relic_stress")
 		if relic_stress > 0:
 			if String(entry.get("arc_id", "")) == "relic_arc":
@@ -287,6 +297,24 @@ func sample_route_offer() -> Array[Dictionary]:
 	return result
 
 
+func _event_build_bias(event_id: String) -> float:
+	var checks: Array[Dictionary] = EventLibrary.get_event_checks(event_id)
+	if checks.is_empty():
+		return 1.0
+	var bias: float = 1.0
+	for row in checks:
+		var kind: String = String((row as Dictionary).get("check", ""))
+		var threshold: int = int((row as Dictionary).get("threshold", 0))
+		match kind:
+			"STR":
+				if player_power >= threshold:
+					bias *= 1.18
+			"CON":
+				if player_con >= threshold:
+					bias *= 1.18
+	return clampf(bias, 1.0, 1.45)
+
+
 ## Call when player commits a card. `offered_ids` = all event_ids shown this screen.
 func commit_route_selection(offered_event_ids: Array[String], picked_event_id: String) -> void:
 	EventDebug.log(
@@ -306,7 +334,15 @@ func commit_route_selection(offered_event_ids: Array[String], picked_event_id: S
 	if _last_selected_was_boss:
 		pending_boss_event_id = ""
 	active_event_id = picked_event_id
-	seen_event_counts[picked_event_id] = int(seen_event_counts.get(picked_event_id, 0)) + 1
+	var prev_seen: int = int(seen_event_counts.get(picked_event_id, 0))
+	seen_event_counts[picked_event_id] = prev_seen + 1
+	if prev_seen == 0:
+		var meta: Node = get_node_or_null("/root/MetaProgression")
+		if meta and meta.has_method("get_run_start_bonuses"):
+			var hooks: Dictionary = meta.call("get_run_start_bonuses").get("combat_hooks", {})
+			var xp_bonus: int = int(hooks.get("xp_per_unique_event", 0))
+			if xp_bonus > 0:
+				add_xp(xp_bonus)
 	var data: Dictionary = EventLibrary.get_event_data(picked_event_id)
 	active_event_step_id = String(data.get("start", "start"))
 	EventDebug.log(
@@ -627,6 +663,42 @@ func clear_flag(flag: String) -> void:
 
 func has_flag(flag: String) -> bool:
 	return run_flags.has(flag)
+
+
+func get_public_flags() -> Array[String]:
+	var whitelist: PackedStringArray = [
+		"exile_ally",
+		"shadowmarked",
+		"fed_exile",
+		"left_message",
+		"spared_messenger",
+		"killed_messenger",
+		"acknowledged_self",
+		"denied_self",
+	]
+	var out: Array[String] = []
+	for f in whitelist:
+		if has_flag(f):
+			out.append(f)
+	return out
+
+
+func get_build_identity_banner() -> String:
+	var meta: Node = get_node_or_null("/root/MetaProgression")
+	if meta == null or not meta.has_method("get_run_start_bonuses"):
+		return ""
+	var boons: Dictionary = meta.get_run_start_bonuses()
+	var tags: Dictionary = boons.get("tag_counts", {})
+	var steel_count: int = int(tags.get("steel", 0))
+	var wander_count: int = int(tags.get("wander", 0))
+	var void_count: int = int(tags.get("void", 0))
+	if has_flag("shadowmarked") and void_count >= 2:
+		return "The void recognizes one of its own."
+	if steel_count >= 2:
+		return "The Steel Path hardens you."
+	if wander_count >= 3:
+		return "You endure like the Forsaken were meant to."
+	return ""
 
 
 func increment_counter(key: String, delta: int = 1) -> int:

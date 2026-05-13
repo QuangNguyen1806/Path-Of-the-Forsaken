@@ -82,6 +82,9 @@ var _keybinds_enabled: bool = true
 var _keybind_toggle: Button
 var _keybind_panel: PanelContainer
 var _keybind_checkbox: CheckBox
+var _journal_toggle: Button
+var _journal_label: Label
+var _journal_open: bool = false
 
 
 func init(player, combat) -> void:
@@ -149,6 +152,7 @@ func init(player, combat) -> void:
 	_build_items_popup()
 	_build_combat_log_ui()
 	_build_keybind_settings_ui()
+	_build_flag_journal_ui()
 
 	_build_enemy_panels()
 	_refresh_all()
@@ -377,6 +381,7 @@ func _refresh_all() -> void:
 	_update_active_actor_bar()
 	_update_all_enemy_panels()
 	_update_ally_panel()
+	_refresh_flag_journal()
 
 
 func _class_line() -> String:
@@ -1035,6 +1040,47 @@ func _on_enemy_intents_changed(intents: Array) -> void:
 		if enemy != null:
 			_enemy_intents_by_enemy[enemy] = row
 	_update_all_enemy_panels()
+
+
+func _build_flag_journal_ui() -> void:
+	var wrap := VBoxContainer.new()
+	wrap.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	wrap.offset_left = 10.0
+	wrap.offset_top = 10.0
+	wrap.offset_right = 260.0
+	wrap.offset_bottom = 160.0
+	wrap.add_theme_constant_override("separation", 4)
+	$Root.add_child(wrap)
+	_journal_toggle = Button.new()
+	_journal_toggle.text = "Journal"
+	_journal_toggle.flat = true
+	_journal_toggle.custom_minimum_size = Vector2(82, 28)
+	_journal_toggle.pressed.connect(func():
+		_journal_open = not _journal_open
+		_journal_label.visible = _journal_open
+		_journal_toggle.text = "Hide Journal" if _journal_open else "Journal"
+	)
+	wrap.add_child(_journal_toggle)
+	_journal_label = Label.new()
+	_journal_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_journal_label.add_theme_font_size_override("font_size", 11)
+	_journal_label.add_theme_color_override("font_color", Color(0.82, 0.86, 0.9))
+	_journal_label.visible = false
+	wrap.add_child(_journal_label)
+
+
+func _refresh_flag_journal() -> void:
+	if _journal_label == null:
+		return
+	var em: Node = get_node_or_null("/root/EncounterManager")
+	if em == null or not em.has_method("get_public_flags"):
+		_journal_label.text = "No journal entries yet."
+		return
+	var flags: Array = em.get_public_flags()
+	if flags.is_empty():
+		_journal_label.text = "No notable trail marks yet."
+	else:
+		_journal_label.text = "Trail marks: %s" % ", ".join(flags)
 
 
 func _set_action_bar_disabled(val: bool) -> void:

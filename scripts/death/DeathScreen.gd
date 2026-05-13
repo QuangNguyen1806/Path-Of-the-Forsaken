@@ -13,6 +13,11 @@ func _ready() -> void:
 	var run_stats: Node = get_node_or_null("/root/RunStats")
 	var recap: Dictionary = run_stats.get_recap_dict() if run_stats and run_stats.has_method("get_recap_dict") else {}
 	var coins_earned: int = run_stats.finalize_coin_payout(false) if run_stats and run_stats.has_method("finalize_coin_payout") else 0
+	var em: Node = get_node_or_null("/root/EncounterManager")
+	var active_flags: Array = em.get_public_flags() if em and em.has_method("get_public_flags") else []
+	var meta: Node = get_node_or_null("/root/MetaProgression")
+	if meta and meta.has_method("capture_run_echoes"):
+		meta.call("capture_run_echoes", active_flags)
 
 	var root := Control.new()
 	root.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -65,13 +70,16 @@ func _ready() -> void:
 	var stats := Label.new()
 	stats.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	stats.add_theme_font_size_override("font_size", 18)
-	stats.text = "Damage dealt: %d\nHealed: %d\nFurthest: Act %d, Stage %d\nEnemies slain: %d\nIn-run gold earned: %d\nForsaken coins earned: %d"
+	stats.text = "Run identity: %s\nDamage dealt: %d\nHealed: %d\nFurthest: Act %d, Stage %d\nEnemies slain: %d\nLore shards: %d\nNotable flags: %s\nIn-run gold earned: %d\nForsaken coins earned: %d"
 	stats.text = stats.text % [
+		String(recap.get("run_title", "Nameless Wanderer")),
 		int(recap.get("total_damage_dealt", 0)),
 		int(recap.get("total_hp_healed", 0)),
 		int(recap.get("furthest_act", 1)),
 		int(recap.get("furthest_stage", 1)),
 		int(recap.get("enemies_killed", 0)),
+		int(recap.get("lore_shards_collected", 0)),
+		", ".join(active_flags),
 		int(recap.get("ingame_gold_earned", 0)),
 		coins_earned,
 	]

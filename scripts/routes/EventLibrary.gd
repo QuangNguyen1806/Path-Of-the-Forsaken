@@ -31,6 +31,27 @@ const _IMG_MERCENARY_OATH: String = "res://resources/assets/routeimage/mercenary
 const _IMG_DEBT_COLLECTORS: String = "res://resources/assets/routeimage/debt_collectors.png"
 const _IMG_LAST_CAMPFIRE: String = "res://resources/assets/routeimage/last_campfire.png"
 const _IMG_DRAGON: String = "res://resources/assets/routeimage/dragon.png"
+const _IMG_THE_EXILE_TWO: String = "res://resources/assets/routeimage/the_exiled_two.png"
+const _IMG_THE_RUSTED_SHRINE: String = "res://resources/assets/routeimage/the_rusted_shrine.png"
+const _IMG_THE_DESERTER: String = "res://resources/assets/routeimage/the_deserter.png"
+const _IMG_THE_HOLLOW_TREE: String = "res://resources/assets/routeimage/the_hollow_tree.png"
+const _IMG_THE_WOLF_PACK: String = "res://resources/assets/routeimage/the_wolf_pack.png"
+const _IMG_THE_CRYING_KNIGHT: String = "res://resources/assets/routeimage/the_crying_knight.png"
+const _IMG_THE_FOG_ALTAR: String = "res://resources/assets/routeimage/the_fog_altar.png"
+const _IMG_THE_OLD_MAP: String = "res://resources/assets/routeimage/the_old_map.png"
+const _IMG_THE_GAMBLER_CAMP: String = "res://resources/assets/routeimage/the_gambler_camp.png"
+const _IMG_THE_FORSAKEN_MESSAGE: String = "res://resources/assets/routeimage/the_forsaken_message.png"
+const _IMG_THE_EXILE_RETURNS: String = "res://resources/assets/routeimage/the_exile_returns.png"
+const _IMG_THE_TRAITOR_MERCHANT: String = "res://resources/assets/routeimage/the_traitor_merchant.png"
+const _IMG_THE_BONE_ROAD: String = "res://resources/assets/routeimage/the_bone_road.png"
+const _IMG_THE_SLEEPING_GIANT: String = "res://resources/assets/routeimage/the_sleeping_giant.png"
+const _IMG_THE_ACCORD_MESSENGER: String = "res://resources/assets/routeimage/the_accord_messenger.png"
+const _IMG_THE_MIRROR_POOL: String = "res://resources/assets/routeimage/the_mirror_pool.png"
+const _IMG_THE_KNIGHT_AGAIN: String = "res://resources/assets/routeimage/the_knight_again.png"
+const _IMG_THE_ARCHITECT_PROPHECY: String = "res://resources/assets/routeimage/the_architect_prophecy.png"
+const _IMG_THE_NAME_EATER_PRELUDE: String = "res://resources/assets/routeimage/the_name-eater_prelude.png"
+const _IMG_THE_LAST_EXILE: String = "res://resources/assets/routeimage/the_last_exile.png"
+const _IMG_THE_ACCORD_RECKONING: String = "res://resources/assets/routeimage/the_accord_reckoning.png"
 
 static var _events: Dictionary = {}
 static var _inited: bool = false
@@ -82,6 +103,16 @@ static func get_route_meta(event_id: String) -> Dictionary:
 		if String((row as Dictionary).get("event_id", "")) == event_id:
 			return row
 	return {}
+
+
+static func get_all_event_ids() -> Array[String]:
+	_ensure()
+	var out: Array[String] = []
+	for row in _FOREST_POOL:
+		var eid: String = String((row as Dictionary).get("event_id", ""))
+		if not eid.is_empty():
+			out.append(eid)
+	return out
 
 
 static func get_act_boss_event_id(act: int) -> String:
@@ -228,17 +259,40 @@ static func _build_pool() -> void:
 		_w("evt_blood_oak_bargain", 7, "Blood Oak Bargain", "A red-leaf oak asks payment before it offers power.", _IMG_BLOOD_OAK_BARGAIN, 0, {"act": 1, "category": "risk"}),
 		_w("evt_trapper_camp", 8, "Trapper Camp", "A rough camp offers supplies and questionable opportunities.", _IMG_TRAPPER_CAMP, 0, {"act": 1, "category": "shop"}),
 		_w("evt_forked_stream", 8, "Forked Stream", "Two crossings promise very different fights.", _IMG_FORKED_STREAM, 0, {"act": 1, "category": "combat_only"}),
+		_w("evt_the_exile_two", 10, "Another Forsaken", "A younger exile waits by the road with empty hands and a hard question.", _IMG_THE_EXILE_TWO, 0, {"act": 1, "category": "story", "arc_id": "forsaking"}),
+		_w("evt_the_rusted_shrine", 9, "Rusted Shrine", "An old iron god holds out an empty palm.", _IMG_THE_RUSTED_SHRINE, 0, {"act": 1, "category": "risk", "arc_id": "forsaking"}),
+		_w("evt_the_deserter", 8, "The Deserter", "A former Accord soldier offers patrol routes for coin.", _IMG_THE_DESERTER, 0, {"act": 1, "category": "risk"}),
+		_w("evt_the_hollow_tree", 8, "The Hollow Tree", "The trunk smells of coins, resin, and poison.", _IMG_THE_HOLLOW_TREE, 0, {"act": 1, "category": "scavenge"}),
+		_w("evt_the_wolf_pack", 8, "Wolf Pack", "Wolves fan out in a loose ring, waiting for you to decide first.", _IMG_THE_WOLF_PACK, 0, {"act": 1, "category": "risk"}),
+		_w("evt_the_crying_knight", 7, "The Crying Knight", "A giant knight sits in armor and sobs into his gauntlets.", _IMG_THE_CRYING_KNIGHT, 0, {"act": 1, "category": "story"}),
+		_w("evt_the_fog_altar", 7, "Fog Altar", "Three candles and a nameless book wait inside a ring of wrong fog.", _IMG_THE_FOG_ALTAR, 0, {"act": 1, "category": "story"}),
+		_w("evt_the_old_map", 8, "Old Patrol Map", "A dead scout still grips a half-soaked map tube.", _IMG_THE_OLD_MAP, 0, {"act": 1, "category": "story"}),
+		_w("evt_the_gambler_camp", 8, "Gambler Camp", "Dice clatter around a fire and someone waves you over.", _IMG_THE_GAMBLER_CAMP, 0, {"act": 1, "category": "risk"}),
+		_w("evt_the_forsaken_message", 6, "Stone Message", "A carved note in old chisel marks asks you to walk east at dawn.", _IMG_THE_FORSAKEN_MESSAGE, 0, {"act": 1, "category": "story", "arc_id": "forsaking"}),
+		_w("evt_the_road_remembers", 5, "Roadside Echo", "Someone left words on the stone that feel uncomfortably familiar.", _IMG_CAMP, 0, {"act": 1, "category": "story", "once_per_run": true, "arc_id": "forsaking"}),
 		_w("evt_witch_debt", 8, "Debt Comes Due", "The witch remembers the ring.", _IMG_WITCH_DEBT, 0, {"act": 2, "category": "story", "requires_flag": "has_cursed_ring", "arc_id": "forest_debt"}),
 		_w("evt_ring_resolution", 6, "Ring Resolution", "Settle the ring's debt before it settles yours.", _IMG_RING_RESOLUTION, 0, {"act": 2, "category": "story", "requires_flag": "has_cursed_ring", "once_per_run": true, "arc_id": "forest_debt"}),
 		_w("evt_relic_smuggler", 6, "Relic Smuggler", "A smuggler carries forbidden relic stock through the trees.", _IMG_RELIC_SMUGGLER, 0, {"act": 2, "category": "risk", "arc_id": "relic_arc"}),
 		_w("evt_echoing_shrine", 7, "Echoing Shrine", "A shrine hums in tones that test your body.", _IMG_ECHOING_SHRINE, 0, {"act": 2, "category": "story"}),
 		_w("evt_caravan_ambush", 6, "Caravan Ambush", "Wagons burn while raiders close in.", _IMG_CARAVAN_AMBUSH, 0, {"act": 2, "category": "combat_only"}),
+		_w("evt_the_exile_returns", 7, "Exile Returns", "Someone you fed in the Wilds found you again.", _IMG_THE_EXILE_RETURNS, 0, {"act": 2, "category": "story", "requires_flag": "exile_ally", "once_per_run": true, "arc_id": "forsaking"}),
+		_w("evt_the_traitor_merchant", 7, "Traitor Merchant", "A merchant smiles too easily while their prices stay suspiciously low.", _IMG_THE_TRAITOR_MERCHANT, 0, {"act": 2, "category": "risk"}),
+		_w("evt_the_bone_road", 7, "Bone Road", "Skulls pave a road someone wanted you to remember.", _IMG_THE_BONE_ROAD, 0, {"act": 2, "category": "risk"}),
+		_w("evt_the_sleeping_giant", 6, "Sleeping Giant", "A moss-armored giant sleeps in the middle of your route.", _IMG_THE_SLEEPING_GIANT, 0, {"act": 2, "category": "story"}),
+		_w("evt_the_accord_messenger", 7, "Accord Messenger", "A frightened courier in Accord colors stumbles into your path.", _IMG_THE_ACCORD_MESSENGER, 0, {"act": 2, "category": "risk", "arc_id": "forsaking"}),
+		_w("evt_the_architect_prophecy", 6, "Architect Prophecy", "A dead Forsaken carries a letter signed by the Architect.", _IMG_THE_ARCHITECT_PROPHECY, 0, {"act": 2, "category": "story", "arc_id": "forsaking"}),
+		_w("evt_the_mirror_pool", 6, "Mirror Pool", "Your reflection waits a moment too long before moving.", _IMG_THE_MIRROR_POOL, 0, {"act": 2, "category": "story", "arc_id": "forsaking"}),
+		_w("evt_the_knight_again", 5, "The Knight Again", "The weeping knight reappears, somehow even louder than before.", _IMG_THE_KNIGHT_AGAIN, 0, {"act": 2, "category": "story", "requires_flag": "befriended_weeping_knight", "once_per_run": true, "arc_id": "forsaking"}),
 		_w("evt_man_suit", 6, "Man in a Suit", "A strange man in a suit. He seems to offer something.", _IMG_MAN_SUIT, 0, {"act": 3, "category": "story"}),
 		_w("evt_king_forest", 7, "King Of The Forest", "A self-proclaimed \"king of the forest\" stands in the distance.", _IMG_KING_FOREST, 0, {"act": 3, "category": "subclass", "once_per_run": true}),
 		_w("evt_strange_man", 7, "Strange Man", "A man blocks the road with a calm threat.", _IMG_COMBAT1, 0, {"act": 3, "category": "combat_only"}),
 		_w("evt_mercenary_oath", 6, "Mercenary Oath", "Three banners offer three different creeds.", _IMG_MERCENARY_OATH, 0, {"act": 3, "category": "story", "once_per_run": true}),
 		_w("evt_debt_collectors", 7, "Debt Collectors", "Ledger-keepers demand what the road says you owe.", _IMG_DEBT_COLLECTORS, 0, {"act": 3, "category": "risk", "requires_flag": "has_cursed_ring", "arc_id": "forest_debt"}),
 		_w("evt_last_campfire", 7, "Last Campfire", "A final rest asks whether you want safety or momentum.", _IMG_LAST_CAMPFIRE, 0, {"act": 3, "category": "story", "once_per_run": true}),
+		_w("evt_the_name_eater_prelude", 7, "Name-Eater Prelude", "You finally see the engine that erases people from memory.", _IMG_THE_NAME_EATER_PRELUDE, 0, {"act": 3, "category": "story", "once_per_run": true, "arc_id": "forsaking"}),
+		_w("evt_the_last_exile", 6, "The Last Exile", "Someone you once helped waits by the final gate.", _IMG_THE_LAST_EXILE, 0, {"act": 3, "category": "story", "requires_flag": "exile_knows_your_goal", "once_per_run": true, "arc_id": "forsaking"}),
+		_w("evt_your_message_found", 6, "Your Message Found", "Someone answered the words you carved back in the Wilds.", _IMG_CAMP, 0, {"act": 3, "category": "story", "requires_flag": "left_message", "once_per_run": true, "arc_id": "forsaking"}),
+		_w("evt_the_accord_reckoning", 8, "Accord Reckoning", "At the final door, your choices come due.", _IMG_THE_ACCORD_RECKONING, 0, {"act": 3, "category": "story", "once_per_run": true, "arc_id": "forsaking"}),
 		_w("evt_boss_king_forest", 100, "Boss: Group of Evil Bandits", "A ruthless bandit crew locks down the forest road.", _IMG_FOREST_BANDITS, 0, {"act": 1, "category": "boss", "is_boss": true, "once_per_run": true}),
 		_w("evt_boss_haunted", 100, "Boss: Haunted Clearing", "The clearing itself rises to strike you down.", _IMG_HAUNTED_BOSS, 0, {"act": 2, "category": "boss", "is_boss": true, "once_per_run": true}),
 		_w("evt_boss_strange_man", 100, "Boss: The Strange Man", "The final debt collector waits at the treeline.", _IMG_STRANGE_MAN, 0, {"act": 3, "category": "boss", "is_boss": true, "once_per_run": true}),
@@ -1572,6 +1626,426 @@ static func _build_events() -> void:
 				"The Ashen Dragon",
 				"The forest opens into scorched stone. A dragon older than the road lifts its head, wings blotting out the moonlight.",
 				[_cc("Face the true final boss", "dragon_final_boss")],
+			),
+		},
+	}
+	_events["evt_the_exile_two"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_EXILE_TWO,
+				"Another Forsaken",
+				"You find another exile at the edge of the road, coat torn and boots gone soft with mud. She studies you for a long second, then asks if you've got enough left in you to share.",
+				[
+					{"label": "Share your last ration", "outcome": "heal_carry", "amount": 8, "grants_flag": "fed_exile", "next_step": "b", "counter_delta_key": "kindness_events", "counter_delta_value": 1, "then_combat": "forest_soft"},
+					{"label": "Keep moving", "outcome": "combat", "fight_key": "forest_default"},
+					{"label": "Ask what she knows about the Accord", "outcome": "lore_shard", "shard_id": "lore_amnesty", "lore_text": "She says there was amnesty once, before the Memory Purges. Then mercy became paperwork, and paperwork became knives.", "xp": 20, "next_step": "c"},
+				],
+			),
+			"b": _st(
+				_IMG_THE_EXILE_TWO,
+				"She Doesn't Smile, But",
+				"She eats in silence, then tears a strip from her sleeve and marks a patrol route in charcoal on your map. \"Left fork after the dead pine. Less steel there.\"",
+				[
+					{"label": "Take the route", "outcome": "gold_gain", "amount": 15, "grants_flag": "exile_ally", "then_combat": "forest_soft"}
+				],
+			),
+			"c": _st(
+				_IMG_THE_EXILE_TWO,
+				"Fragments",
+				"\"They didn't just exile us,\" she says. \"They trained the world to forget us.\" The sentence sticks with you longer than the cold does.",
+				[_cc("Move on quietly", "forest_default")],
+			),
+		},
+	}
+	_events["evt_the_rusted_shrine"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_RUSTED_SHRINE,
+				"Rusted Shrine",
+				"An iron saint stands crooked under ivy, one hand extended palm-up. The old offering bowl is empty except for a bent coin and rainwater.",
+				[
+					{"label": "Leave 10 gold", "outcome": "pay_gold", "cost": 10, "pass_next": "offered", "fail_next": "broke"},
+					{"label": "Take the remaining coins", "outcome": "gold_gain", "amount": 8, "grants_flag": "shrine_robbed", "then_combat": "forest_cursed"},
+					{"label": "Read the base inscription", "outcome": "lore_shard", "shard_id": "lore_iron_saint", "lore_text": "The carving says names are temporary but debts are forever.", "xp": 15, "then_combat": "forest_default"},
+				],
+			),
+			"offered": _st(
+				_IMG_THE_RUSTED_SHRINE,
+				"Something Answers",
+				"The coin sinks into the rust with a soft hiss. For a heartbeat the air feels warm; for the next, hostile.",
+				[{"label": "The shrine feels charged — but you can't know if this god still listens", "roll_chance": 0.5, "roll_pass_next": "good", "roll_fail_next": "bad"}],
+			),
+			"good": _st(_IMG_THE_RUSTED_SHRINE, "Warmth", "Heat rolls through your ribs and settles in your hands. For once, the road gives something back.", [{"label": "Breathe it in", "outcome": "full_heal", "then_combat": "forest_soft"}]),
+			"bad": _st(_IMG_THE_RUSTED_SHRINE, "Silence", "Nothing happens for several seconds. Then your knuckles ache like winter got under your skin.", [{"label": "Step back", "outcome": "heal_carry", "amount": -5, "then_combat": "forest_default"}]),
+			"broke": _st(_IMG_THE_RUSTED_SHRINE, "Empty Pockets", "You pat your coat and come up with lint and stubbornness. The statue remains unimpressed.", [_cc("Move on", "forest_default")]),
+		},
+	}
+	_events["evt_the_deserter"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_DESERTER,
+				"The Deserter",
+				"An Accord deserter holds up both hands before you can draw steel. He has patrol maps, a shaky voice, and no loyalty left to sell except the expensive kind.",
+				[
+					{"label": "Buy the schedule (30 gold)", "outcome": "pay_gold", "cost": 30, "pass_next": "paid", "fail_next": "cant"},
+					{"label": "Take it by force (STR 3+)", "check": "STR", "threshold": 3, "pass_next": "force_ok", "fail_next": "force_fail"},
+					_cc("Refuse. You owe nothing to this world's mercenaries.", "soldier_hard"),
+				],
+			),
+			"paid": _st(_IMG_THE_DESERTER, "Marked Paths", "The map is detailed. You'll avoid one ambush tonight.", [{"label": "You know the road ahead", "outcome": "add_xp", "xp": 10, "grants_flags": ["has_patrol_map", "skip_next_combat"], "counter_delta_key": "intel_routes", "counter_delta_value": 1, "then_combat": "forest_soft"}]),
+			"cant": _st(_IMG_THE_DESERTER, "No Credit", "\"Then we're both unlucky,\" he says, and reaches for the knife in his boot.", [_cc("Fight", "soldier_hard")]),
+			"force_ok": _st(_IMG_THE_DESERTER, "Quick Work", "You disarm him before he can blink and rip the parchment from his sleeve. He's alive. Barely grateful.", [{"label": "Take the map and coin", "outcome": "gold_gain", "amount": 20, "grants_flags": ["has_patrol_map", "skip_next_combat"], "then_combat": "forest_soft"}]),
+			"force_fail": _st(_IMG_THE_DESERTER, "Bad Angle", "He wasn't fast, but he was desperate, and desperate people make ugly openings.", [_cc("Survive the scramble", "soldier_hard")]),
+		},
+	}
+	_events["evt_the_hollow_tree"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_HOLLOW_TREE,
+				"The Hollow Tree",
+				"The trunk is wide enough to stand inside. It smells like old resin, wet fur, and a little too much metal to be natural.",
+				[
+					{"label": "Reach in (blind)", "roll_chance": 0.6, "roll_pass_next": "safe", "roll_fail_next": "poisoned"},
+					{"label": "Torch it first", "outcome": "combat", "fight_key": "fire_swarm", "grants_flag": "pending_hollow_torch_loot"},
+					{"label": "Leave it", "outcome": "add_xp", "xp": 10, "then_combat": "forest_default"},
+					{"label": "Smell it carefully first (CON 3+)", "check": "CON", "threshold": 3, "pass_next": "safe", "fail_next": "poisoned"},
+				],
+			),
+			"safe": _st(_IMG_THE_HOLLOW_TREE, "Careful Hands", "You find a satchel wedged behind roots and avoid the nest by sheer patience.", [{"label": "Take the stash", "outcome": "chest_loot", "next_step": "open"}]),
+			"poisoned": _st(_IMG_THE_HOLLOW_TREE, "Nest Bite", "Something stings your wrist from inside the trunk. By the time you pull back, your arm is numb and angry.", [{"label": "Shake it off", "outcome": "heal_carry", "amount": -15, "then_combat": "forest_default"}]),
+			"open": _st(_IMG_CHEST_OPEN, "Split Bark", "Coins, twine, and dried blood. Whoever hid this never came back for it.", [_cc("Move on", "forest_soft")]),
+		},
+	}
+	_events["evt_the_wolf_pack"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_WOLF_PACK,
+				"Wolf Pack",
+				"Three wolves spread out along the trail while a bigger one watches from a stump. They are not charging yet. You're being weighed.",
+				[
+					{"label": "Hold completely still", "check": "CON", "threshold": 2, "pass_next": "still_pass", "fail_next": "fight"},
+					{"label": "Look the alpha in the eye", "check": "STR", "threshold": 4, "pass_next": "alpha_pass", "fail_next": "fight"},
+					{"label": "Back away slowly", "outcome": "combat", "fight_key": "wolf_ambush"},
+					{"label": "Speak to it", "next": "speak", "requires_flag": "feybound_class"},
+				],
+			),
+			"still_pass": _st(_IMG_THE_WOLF_PACK, "Patience", "The alpha yawns, turns, and the others follow. You wait until the brush goes quiet before moving again.", [{"label": "Take the lesson", "outcome": "add_xp", "xp": 25, "then_combat": "forest_soft"}]),
+			"alpha_pass": _st(_IMG_THE_WOLF_PACK, "Old Rules", "The alpha huffs once and steps aside. Behind the stump you find a torn satchel from someone less lucky.", [{"label": "Collect what's left", "outcome": "chest_loot", "next_step": "loot"}]),
+			"loot": _st(_IMG_THE_WOLF_PACK, "Trail Cleared", "The pack is gone. The road isn't kinder, but it is open.", [_cc("Move on", "forest_soft")]),
+			"speak": _st(_IMG_THE_WOLF_PACK, "Low Voices", "The wolves don't understand your words, but they understand the tone. They drift back into the trees.", [{"label": "Continue", "outcome": "heal_carry", "amount": 20, "grants_flag": "wolf_spared", "then_combat": "forest_soft"}]),
+			"fight": _st(_IMG_THE_WOLF_PACK, "Snapped Tension", "A paw scrapes stone. The moment breaks and fur explodes forward.", [_cc("Fight the pack", "wolf_pack")]),
+		},
+	}
+	_events["evt_the_crying_knight"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_CRYING_KNIGHT,
+				"The Crying Knight",
+				"A giant in full plate sits against a boulder, shoulders shaking. He sees you, sniffs, and says, \"I lost my horse.\"",
+				[
+					{"label": "Ask what happened", "next": "talk"},
+					_cc("Walk past him", "grief_stricken_knight"),
+					{"label": "Offer a drink (5 gold)", "outcome": "pay_gold", "cost": 5, "pass_next": "kind", "fail_next": "talk"},
+				],
+			),
+			"talk": _st(_IMG_THE_CRYING_KNIGHT, "A Very Long Story", "\"Three days,\" he says. \"I tracked bandits, found nothing, and then lost the horse anyway.\" He points behind him. You hear chewing.", [{"label": "Help him look", "next": "horse"}, {"label": "That's rough. Keep walking. (STR 4+)", "check": "STR", "threshold": 4, "pass_next": "leave_ok", "fail_next": "leave_fail"}]),
+			"kind": _st(_IMG_THE_CRYING_KNIGHT, "Sobriety", "He drinks, exhales once, and the panic leaves his face. \"You're decent,\" he says, like it's news.", [{"label": "Take his spare rations", "outcome": "heal_carry", "amount": 18, "grants_flag": "befriended_weeping_knight", "then_combat": "forest_soft"}]),
+			"horse": _st(_IMG_THE_CRYING_KNIGHT, "Found It", "The horse is twenty feet away, eating grass and judging both of you.", [{"label": "Return triumphant", "outcome": "gold_gain", "amount": 25, "grants_flag": "befriended_weeping_knight", "next_step": "horse_xp"}]),
+			"horse_xp": _st(_IMG_THE_CRYING_KNIGHT, "Round Trip", "He stares at the horse for five full seconds. \"I walked in circles.\"", [{"label": "Take the reward and leave", "outcome": "add_xp", "xp": 20, "then_combat": "forest_soft"}]),
+			"leave_ok": _st(_IMG_THE_CRYING_KNIGHT, "No Incident", "You peel away before the conversation gets stranger.", [_cc("Move on", "forest_default")]),
+			"leave_fail": _st(_IMG_THE_CRYING_KNIGHT, "Grabbed", "He lurches up and catches your sleeve, panic making him clumsy and dangerous.", [_cc("Break free", "grief_stricken_knight")]),
+		},
+	}
+	_events["evt_the_fog_altar"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_FOG_ALTAR,
+				"Fog Altar",
+				"The fog spins in a perfect circle around a low stone table. Three candles wait unlit: black, white, and red wax that smells faintly of copper.",
+				[
+					{"label": "Light the black candle", "next": "b_void", "grants_flag": "void_touched"},
+					{"label": "Light the white candle", "next": "b_light"},
+					{"label": "Read the nameless book", "outcome": "lore_shard", "shard_id": "lore_founding_accord", "lore_text": "The Accord promised stability first, mercy second. Everyone remembers the first promise.", "xp": 30, "then_combat": "forest_default"},
+					{"label": "Take the dagger", "outcome": "combat", "fight_key": "altar_guardian", "grants_flag": "pending_humming_dagger"},
+				],
+			),
+			"b_void": _st(_IMG_THE_FOG_ALTAR, "The Black Flame", "The world goes quiet. Your wounds close, but something else opens.", [{"label": "Breathe through it", "outcome": "full_heal", "grants_flag": "shadowmarked", "then_combat": "forest_medium"}]),
+			"b_light": _st(_IMG_THE_FOG_ALTAR, "The White Flame", "Warmth rises up your spine and a name almost returns to your tongue.", [{"label": "Hold onto it", "outcome": "heal_carry", "amount": 25, "next_step": "b_light_xp"}]),
+			"b_light_xp": _st(_IMG_THE_FOG_ALTAR, "Fading Echo", "The feeling passes before you can keep it.", [{"label": "Keep moving", "outcome": "add_xp", "xp": 15, "then_combat": "forest_soft"}]),
+		},
+	}
+	_events["evt_the_old_map"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_OLD_MAP,
+				"Old Patrol Map",
+				"A dead scout lies half-submerged in ditch water. His hand still clenches a map tube with Accord wax on the cap.",
+				[
+					{"label": "Take the map", "outcome": "combat", "fight_key": "forest_soft", "grants_flag": "has_old_map"},
+					{"label": "Search the body too", "outcome": "chest_loot", "next_step": "search_done"},
+					{"label": "Leave the dead in peace", "outcome": "add_xp", "xp": 10, "counter_delta_key": "kindness_events", "counter_delta_value": 1, "then_combat": "forest_default"},
+				],
+			),
+			"search_done": _st(_IMG_THE_OLD_MAP, "Pocket Weight", "You find coin and a cheap charm. Something whistles in the trees.", [{"label": "Risk lingering", "roll_chance": 0.5, "roll_pass_next": "search_safe", "roll_fail_next": "search_raid"}]),
+			"search_safe": _st(_IMG_THE_OLD_MAP, "Quiet", "No one comes. You move on before luck changes its mind.", [_cc("Leave quickly", "forest_soft")]),
+			"search_raid": _st(_IMG_THE_OLD_MAP, "Scavengers", "Boots scrape bark behind you. Too late to leave quietly now.", [_cc("Fight them off", "scavenger_raid")]),
+		},
+	}
+	_events["evt_the_gambler_camp"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_GAMBLER_CAMP,
+				"Gambler Camp",
+				"Three exiles wave you over to a fire and a dice bowl. \"No tricks,\" one says. \"Just bad odds and worse luck.\"",
+				[
+					{"label": "Play one round (10 gold)", "outcome": "pay_gold", "cost": 10, "pass_next": "gamble", "fail_next": "broke"},
+					{"label": "Watch and pick a pocket", "check": "CON", "threshold": 3, "pass_next": "pick_ok", "fail_next": "pick_fail"},
+					{"label": "Tell them about the Accord patrols", "requires_flag": "has_patrol_map", "outcome": "gold_gain", "amount": 20, "next_step": "patrol_xp"},
+					{"label": "Join the fire for warmth only", "outcome": "heal_carry", "amount": 10, "next_step": "warm_xp"},
+				],
+			),
+			"gamble": _st(_IMG_THE_GAMBLER_CAMP, "Dice Roll", "The die tumbles once, twice, then settles crooked against the bowl edge. Everyone leans in.", [{"label": "Call high (STR 3+)", "check": "STR", "threshold": 3, "pass_next": "win", "fail_next": "lose"}]),
+			"win": _st(_IMG_THE_GAMBLER_CAMP, "Clean Win", "You scoop the pot before they can change their minds.", [{"label": "Take the winnings", "outcome": "gold_gain", "amount": 30, "then_combat": "forest_medium"}]),
+			"lose": _st(_IMG_THE_GAMBLER_CAMP, "Bad Beat", "The camp laughs with the kind of sympathy that still counts your money first.", [_cc("Move on", "forest_default")]),
+			"pick_ok": _st(_IMG_THE_GAMBLER_CAMP, "Light Fingers", "You lift a purse while the loudest gambler argues with his own dice.", [{"label": "Slip away", "outcome": "gold_gain", "amount": 15, "then_combat": "forest_soft"}]),
+			"pick_fail": _st(_IMG_THE_GAMBLER_CAMP, "Caught", "A hand clamps your wrist mid-reach. \"Wrong game,\" the owner says.", [_cc("Fight angry gamblers", "angry_gamblers")]),
+			"patrol_xp": _st(_IMG_THE_GAMBLER_CAMP, "Useful Rumors", "The camp goes quiet while you trace patrol routes in ash. They pay for good intelligence.", [{"label": "Take your cut", "outcome": "add_xp", "xp": 20, "then_combat": "forest_soft"}]),
+			"warm_xp": _st(_IMG_THE_GAMBLER_CAMP, "Shared Fire", "No cards. No tricks. Just heat and tired jokes from people who should know better.", [{"label": "Rest and move", "outcome": "add_xp", "xp": 10, "then_combat": "forest_soft"}]),
+			"broke": _st(_IMG_THE_GAMBLER_CAMP, "No Stake", "\"Come back when your pockets make noise,\" they tell you.", [_cc("Move on", "forest_default")]),
+		},
+	}
+	_events["evt_the_forsaken_message"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_FORSAKEN_MESSAGE,
+				"Stone Message",
+				"Carved into a roadside stone: \"Walk east at dawn. Tell no one.\" Under it, a newer answer: \"I did. Nothing there.\"",
+				[
+					{"label": "Walk east", "counter_key": "dawn_walks", "counter_threshold": 1, "counter_below_next": "east", "counter_at_least_next": "east_repeat"},
+					{"label": "Add your own line", "outcome": "add_xp", "xp": 10, "grants_flag": "left_message", "then_combat": "forest_default"},
+					{"label": "Ignore it", "outcome": "add_xp", "xp": 5, "then_combat": "forest_default"},
+				],
+			),
+			"east": _st(_IMG_THE_FORSAKEN_MESSAGE, "Buried Cache", "At dawn you find an old camp ring and a cache under cold ash. Whoever wrote the first line wasn't lying to everyone.", [{"label": "Pocket what you can", "outcome": "chest_loot", "counter_delta_key": "dawn_walks", "counter_delta_value": 1, "next_step": "east_done"}]),
+			"east_done": _st(_IMG_THE_FORSAKEN_MESSAGE, "Tracks Fading", "Whatever happened here, it happened a long time ago.", [_cc("Head back to the road", "forest_soft")]),
+			"east_repeat": _st(_IMG_THE_FORSAKEN_MESSAGE, "Nothing Again", "You've walked east before. Same silence, same cold stones, same empty ground.", [_cc("Return to the trail", "forest_default")]),
+		},
+	}
+	_events["evt_the_road_remembers"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_CAMP,
+				"Roadside Echo",
+				"{echo_line}",
+				[
+					{"label": "Stand there a moment", "outcome": "add_xp", "xp": 12, "then_combat": "forest_soft"},
+					{"label": "Keep walking", "outcome": "add_xp", "xp": 6, "then_combat": "forest_default"},
+				],
+			),
+		},
+	}
+	_events["evt_the_exile_returns"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_EXILE_RETURNS,
+				"Exile Returns",
+				"She steps out of the fog with a new scar and steadier eyes. \"I said I wouldn't forget,\" she says, handing you a cloth bundle.",
+				[
+					{"label": "Take the gift", "outcome": "loot", "loot": [{"item_id": "exile_token", "qty": 1}], "grants_flag": "exile_knows_your_goal", "then_combat": "forest_medium"},
+				],
+			),
+		},
+	}
+	_events["evt_the_traitor_merchant"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_TRAITOR_MERCHANT,
+				"Traitor Merchant",
+				"The merchant is too cheerful. The prices are too good. You've been in the wilds long enough to know something is wrong.",
+				[
+					{"label": "Shop normally", "outcome": "shop", "shop_preset": "mixed", "grants_flag": "trusted_merchant"},
+					{"label": "Confront them (STR 4+)", "check": "STR", "threshold": 4, "pass_next": "confess", "fail_next": "fight"},
+					{"label": "You eat nothing from their cart (CON 3+)", "check": "CON", "threshold": 3, "pass_next": "careful", "fail_next": "shop_anyway"},
+				],
+			),
+			"confess": _st(_IMG_THE_TRAITOR_MERCHANT, "Cracked Smile", "The smile drops. They admit they expected easier marks and shove a bonus trinket across the table to buy your silence.", [{"label": "Take bonus and browse", "outcome": "loot", "loot": [{"item_id": "minor_healing_potion", "qty": 1}], "next_step": "shop_discount"}]),
+			"shop_discount": _st(_IMG_THE_TRAITOR_MERCHANT, "Business Continues", "The merchant keeps glancing at the tree line while pretending nothing happened.", [{"label": "Open the stall", "outcome": "shop", "shop_preset": "mixed", "grants_flag": "confronted_merchant"}]),
+			"fight": _st(_IMG_THE_TRAITOR_MERCHANT, "No More Smiling", "The merchant whistles once and armed escorts step out from behind the cart.", [_cc("Fight the guards", "merchant_guard")]),
+			"careful": _st(_IMG_THE_TRAITOR_MERCHANT, "Paranoid Pays", "You touch nothing, drink nothing, and notice powder on one ration bundle that was never meant for you.", [{"label": "Take the lesson and shop", "outcome": "add_xp", "xp": 20, "next_step": "shop_anyway"}]),
+			"shop_anyway": _st(_IMG_THE_TRAITOR_MERCHANT, "Coin Over Comfort", "Whatever this merchant is, coin still spends the same.", [{"label": "Browse anyway", "outcome": "shop", "shop_preset": "mixed"}]),
+		},
+	}
+	_events["evt_the_bone_road"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_BONE_ROAD,
+				"Bone Road",
+				"The road is paved with skulls - animal mostly, but not only. Someone spent weeks making sure you noticed.",
+				[
+					_cc("Press on quickly", "bone_road_sentinel"),
+					{"label": "Destroy the skulls", "outcome": "combat", "fight_key": "bone_road_sentinel", "grants_flag": "broke_the_ward"},
+					{"label": "Walk around (20 gold)", "outcome": "pay_gold", "cost": 20, "pass_next": "around", "fail_next": "too_broke"},
+					{"label": "Touch one and listen", "requires_flag": "shadowmarked", "outcome": "lore_shard", "shard_id": "lore_bone_road_ward", "lore_text": "The ward was made to keep armies out. It learned to keep names out too.", "xp": 35, "grants_flags": ["understood_the_ward", "skip_next_combat"], "then_combat": "forest_default"},
+				],
+			),
+			"around": _st(_IMG_THE_BONE_ROAD, "Long Detour", "The detour costs coin and daylight, but leaves the ward untouched.", [{"label": "Keep moving", "outcome": "add_xp", "xp": 15, "grants_flag": "skip_next_combat", "then_combat": "forest_default"}]),
+			"too_broke": _st(_IMG_THE_BONE_ROAD, "No Alternate Path", "You don't have enough coin to buy extra miles.", [_cc("Take the bone road anyway", "bone_road_sentinel")]),
+		},
+	}
+	_events["evt_the_sleeping_giant"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_SLEEPING_GIANT,
+				"Sleeping Giant",
+				"Fifteen feet of moss and stone breathes in the middle of the path, so slowly the grass has grown over its feet.",
+				[
+					{"label": "Sneak past (CON 3+)", "check": "CON", "threshold": 3, "pass_next": "sneak_ok", "fail_next": "wake_fight"},
+					{"label": "Climb its shoulder and look around", "next": "vantage"},
+					_cc("Poke it with a stick", "enraged_giant"),
+					{"label": "Leave an offering (15 gold)", "outcome": "pay_gold", "cost": 15, "pass_next": "offering_ok", "fail_next": "offering_fail"},
+				],
+			),
+			"sneak_ok": _st(_IMG_THE_SLEEPING_GIANT, "Silent Steps", "You pass without waking it. Even your heartbeat seems quieter after.", [{"label": "Take the free passage", "outcome": "add_xp", "xp": 20, "grants_flag": "skip_next_combat", "then_combat": "forest_default"}]),
+			"wake_fight": _st(_IMG_THE_SLEEPING_GIANT, "Stone Eyes Open", "Its eyes crack open like breaking slate. The road starts to shake.", [_cc("Fight the enraged giant", "enraged_giant")]),
+			"vantage": _st(_IMG_THE_SLEEPING_GIANT, "High Ground", "From the giant's shoulder, you map the next stretch of road in one sweep.", [{"label": "Use the vantage", "outcome": "add_xp", "xp": 20, "grants_flags": ["used_giant_vantage", "skip_next_combat"], "then_combat": "forest_default"}]),
+			"offering_ok": _st(_IMG_THE_SLEEPING_GIANT, "Stone Blessing", "It shifts but does not wake. The air grows heavier, and somehow safer.", [{"label": "Take the blessing", "outcome": "add_xp", "xp": 25, "grants_flags": ["giant_blessing", "skip_next_combat"], "then_combat": "forest_default"}]),
+			"offering_fail": _st(_IMG_THE_SLEEPING_GIANT, "Empty Hands", "You pat your coin purse and come up short.", [_cc("Back away carefully", "forest_default")]),
+		},
+	}
+	_events["evt_the_accord_messenger"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_ACCORD_MESSENGER,
+				"Accord Messenger",
+				"A young courier in Accord blue nearly runs into you. He freezes when he sees your gear. His hand drifts toward the satchel at his hip.",
+				[
+					{"label": "Let him go", "outcome": "add_xp", "xp": 20, "grants_flag": "spared_messenger", "counter_delta_key": "kindness_events", "counter_delta_value": 1, "then_combat": "forest_soft"},
+					{"label": "Rob him and run", "outcome": "gold_gain", "amount": 20, "grants_flag": "robbed_messenger", "then_combat": "forest_medium"},
+					{"label": "Kill the witness", "outcome": "gold_gain", "amount": 30, "grants_flag": "killed_messenger", "counter_delta_key": "dark_choices", "counter_delta_value": 1, "then_combat": "forest_hard"},
+				],
+			),
+		},
+	}
+	_events["evt_the_architect_prophecy"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_ARCHITECT_PROPHECY,
+				"Architect Prophecy",
+				"Found on a dead Forsaken: a letter from \"The Architect.\" \"They will reach the Third Road. One of you will stop them there. I don't care which.\"",
+				[
+					{"label": "Read it slowly", "outcome": "lore_shard", "shard_id": "lore_architect_prophecy", "lore_text": "The Architect predicts your arrival at the Third Road and treats every exile as a disposable stopper.", "xp": 30, "grants_flag": "knows_the_architect", "then_combat": "forest_soft"},
+					{"label": "Burn it", "outcome": "add_xp", "xp": 15, "grants_flag": "burned_prophecy", "then_combat": "forest_default"},
+					{"label": "Keep it", "outcome": "add_xp", "xp": 20, "grants_flag": "carries_the_prophecy", "then_combat": "forest_default"},
+				],
+			),
+		},
+	}
+	_events["evt_the_mirror_pool"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_MIRROR_POOL,
+				"Mirror Pool",
+				"The water is flat as glass. Your reflection blinks a heartbeat late and mouths a name you haven't heard since before the Forsaking.",
+				[
+					{"label": "Answer it", "outcome": "full_heal", "grants_flag": "acknowledged_self", "then_combat": "forest_medium"},
+					{"label": "Deny it", "outcome": "add_xp", "xp": 40, "grants_flag": "denied_self", "then_combat": "forest_hard"},
+					{"label": "Walk away before it speaks again", "outcome": "add_xp", "xp": 10, "then_combat": "forest_default"},
+				],
+			),
+		},
+	}
+	_events["evt_the_knight_again"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_KNIGHT_AGAIN,
+				"The Knight Again",
+				"He's still on the road. New horse. He waves like you're old friends, which somehow you are.",
+				[
+					{"label": "\"That's... fine.\"", "outcome": "heal_carry", "amount": 20, "next_step": "xp"},
+					{"label": "Ask him to stop talking about you", "next": "quiet"},
+				],
+			),
+			"xp": _st(_IMG_THE_KNIGHT_AGAIN, "Emergency Pouch", "He tosses you the horse's emergency saddle pouch with a grin that suggests this is very normal behavior.", [{"label": "Take it and move on", "outcome": "add_xp", "xp": 25, "then_combat": "forest_soft"}]),
+			"quiet": _st(_IMG_THE_KNIGHT_AGAIN, "Stealth", "He nods solemnly. \"Right. Stealth.\" Then he says it loud enough for the trees to hear.", [{"label": "Carry on", "outcome": "add_xp", "xp": 10, "then_combat": "forest_default"}]),
+		},
+	}
+	_events["evt_the_name_eater_prelude"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_NAME_EATER_PRELUDE,
+				"Name-Eater Prelude",
+				"You finally see it in full: an engine of glass and law-iron drinking threads of light and filing them into silence. So this is what unmade you.",
+				[
+					{"label": "Study the machine", "outcome": "lore_shard", "shard_id": "lore_name_eater", "lore_text": "The Name-Eater was built to stabilize memory. Then the Accord discovered what else it could erase.", "xp": 50, "then_combat": "forest_medium"},
+					{"label": "Try to sabotage from afar (STR 5+)", "check": "STR", "threshold": 5, "pass_next": "sabotage_ok", "fail_next": "sabotage_fail"},
+					{"label": "Touch the absence directly", "outcome": "heal_carry", "amount": -20, "then_combat": "forest_hard"},
+				],
+			),
+			"sabotage_ok": _st(_IMG_DRAGON, "Hairline Fracture", "A single support rune cracks. Not enough to stop the machine — enough to make it stutter.", [{"label": "Take the opening", "outcome": "add_xp", "xp": 30, "grants_flag": "name_eater_weakened", "then_combat": "forest_medium"}]),
+			"sabotage_fail": _st(_IMG_DRAGON, "It Notices", "The rune flares and lashes back through the air. Your teeth ring from the impact.", [{"label": "Brace for retaliation", "outcome": "heal_carry", "amount": -8, "grants_flag": "name_eater_alerted", "then_combat": "forest_hard"}]),
+		},
+	}
+	_events["evt_your_message_found"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_CAMP,
+				"Your Message Found",
+				"Your old carving has an answer now: \"I found this. I kept walking. - Z.\" The letters are fresh enough that the dust hasn't settled in them.",
+				[
+					{"label": "Add one last line", "outcome": "add_xp", "xp": 30, "then_combat": "forest_soft"},
+					{"label": "Leave it untouched", "outcome": "add_xp", "xp": 15, "then_combat": "forest_default"},
+				],
+			),
+		},
+	}
+	_events["evt_the_last_exile"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_LAST_EXILE,
+				"The Last Exile",
+				"She's waiting at the final gate. \"I followed you,\" she says. \"I know what you're trying to do. I'm coming anyway.\"",
+				[
+					{"label": "Fight together", "outcome": "heal_carry", "amount": 20, "next_step": "resolve"},
+					{"label": "Ask her to stay back", "outcome": "add_xp", "xp": 25, "then_combat": "forest_default"},
+				],
+			),
+			"resolve": _st(_IMG_THE_LAST_EXILE, "Shared Resolve", "You split rations, sharpen steel, and walk the last stretch side by side.", [{"label": "To the final road", "outcome": "add_xp", "xp": 30, "then_combat": "forest_soft"}]),
+		},
+	}
+	_events["evt_the_accord_reckoning"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_THE_ACCORD_RECKONING,
+				"Accord Reckoning",
+				"A sealed door bars the final chamber. Above it: ONLY THOSE WHO REMEMBER THEMSELVES MAY ENTER. The words feel less like law and more like accusation.",
+				[
+					{"label": "Reclaim your name", "outcome": "run_end", "end_message": "You speak your stolen name out loud. The lock answers. The road still hurts, but it no longer forgets you."},
+					{"label": "Destroy the Accord", "outcome": "run_end", "end_message": "You shatter the seal and the old laws with it. The world remembers too much, too fast, and none of it is clean."},
+					{"label": "Force the gate and keep fighting", "outcome": "combat", "fight_key": "dragon_final_boss"},
+				],
 			),
 		},
 	}

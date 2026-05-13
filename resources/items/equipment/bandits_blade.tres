@@ -5,8 +5,8 @@
 [resource]
 script = ExtResource("1_item")
 item_id = "bandits_blade"
-display_name = "Bandit's Blade"
-description = "A stolen edge reforged into a decisive execution weapon."
+display_name = "Ravager Cutlass"
+description = "A broad raider cutlass reforged for brutal finishing blows."
 item_kind = 0
 equip_slot = 5
 rarity = 2

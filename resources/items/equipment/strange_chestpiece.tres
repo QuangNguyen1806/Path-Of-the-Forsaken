@@ -5,12 +5,12 @@
 [resource]
 script = ExtResource("1_item")
 item_id = "strange_chestpiece"
-display_name = "Strange Chestpiece"
-description = "A fitted black coat lined with weighted charms and hidden seams."
+display_name = "Arbiter Visor"
+description = "A severe visor that sharpens judgment under pressure."
 item_kind = 0
-equip_slot = 2
+equip_slot = 1
 rarity = 3
-str_bonus = 1
-con_bonus = 2
-max_hp_bonus = 16
-tags = PackedStringArray("boss_craft", "strange", "chestpiece")
+str_bonus = 2
+block_chance_bonus = 0.03
+block_reduction_bonus = 0.02
+tags = PackedStringArray("boss_craft", "strange", "helmet")

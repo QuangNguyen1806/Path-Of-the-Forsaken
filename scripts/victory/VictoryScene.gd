@@ -54,10 +54,18 @@ func _ready() -> void:
 	var run_stats: Node = get_node_or_null("/root/RunStats")
 	var coins_earned: int = run_stats.finalize_coin_payout(true) if run_stats and run_stats.has_method("finalize_coin_payout") else 0
 	var recap: Dictionary = run_stats.get_recap_dict() if run_stats and run_stats.has_method("get_recap_dict") else {}
-	body.text = "The Ashen Dragon falls. The final gate is broken.\n\nDamage dealt: %d\nEnemies defeated: %d\nForsaken Coins earned: %d"
+	var em: Node = get_node_or_null("/root/EncounterManager")
+	var flags: Array = em.get_public_flags() if em and em.has_method("get_public_flags") else []
+	var meta: Node = get_node_or_null("/root/MetaProgression")
+	if meta and meta.has_method("capture_run_echoes"):
+		meta.call("capture_run_echoes", flags)
+	body.text = "The Ashen Dragon falls. The final gate is broken.\n\nRun identity: %s\nDamage dealt: %d\nEnemies defeated: %d\nLore shards: %d\nNotable flags: %s\nForsaken Coins earned: %d"
 	body.text = body.text % [
+		String(recap.get("run_title", "Nameless Wanderer")),
 		int(recap.get("total_damage_dealt", 0)),
 		int(recap.get("enemies_killed", 0)),
+		int(recap.get("lore_shards_collected", 0)),
+		", ".join(flags),
 		coins_earned
 	]
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

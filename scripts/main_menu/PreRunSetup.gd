@@ -103,11 +103,6 @@ func _ready() -> void:
 func _populate_classes() -> void:
 	_class_picker.clear()
 	_class_picker.add_item("Knight")
-	_class_picker.add_item("Commander")
-	_class_picker.add_item("Feybound")
-	var meta: Node = get_node_or_null("/root/MetaProgression")
-	if meta and meta.has_method("has_boon") and bool(meta.call("has_boon", "unlock_rogue")):
-		_class_picker.add_item("Rogue")
 
 
 func _build_modifiers() -> void:
@@ -115,20 +110,31 @@ func _build_modifiers() -> void:
 	if run_cfg == null:
 		return
 	for d in run_cfg.call("get_challenge_modifiers"):
-		_challenge_box.add_child(_make_mod_toggle(d))
+		_challenge_box.add_child(_make_mod_row(d))
 	for d2 in run_cfg.call("get_ease_modifiers"):
-		_ease_box.add_child(_make_mod_toggle(d2))
+		_ease_box.add_child(_make_mod_row(d2))
 
 
-func _make_mod_toggle(d: Dictionary) -> CheckBox:
+func _make_mod_row(d: Dictionary) -> Control:
+	var wrap := VBoxContainer.new()
+	wrap.add_theme_constant_override("separation", 2)
+
 	var c := CheckBox.new()
 	var name: String = String(d.get("name", d.get("id", "")))
+	var desc: String = String(d.get("description", ""))
 	var pct: float = float(d.get("coin_mult", 0.0)) * 100.0
 	var sign := "+" if pct >= 0.0 else ""
 	c.text = "%s (%s%d%%)" % [name, sign, int(round(pct))]
 	c.set_meta("mod_id", String(d.get("id", "")))
 	c.toggled.connect(_on_mod_toggled.bind(c))
-	return c
+	wrap.add_child(c)
+
+	var details := Label.new()
+	details.text = "  %s" % desc
+	details.add_theme_font_size_override("font_size", 12)
+	details.add_theme_color_override("font_color", Color(0.72, 0.72, 0.72))
+	wrap.add_child(details)
+	return wrap
 
 
 func _on_mod_toggled(enabled: bool, box: CheckBox) -> void:

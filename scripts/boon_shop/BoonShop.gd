@@ -41,7 +41,7 @@ func _ready() -> void:
 	v.add_child(top)
 
 	var title := Label.new()
-	title.text = "Boon Shop"
+	title.text = "Perk Shop"
 	title.add_theme_font_size_override("font_size", 32)
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
@@ -61,7 +61,6 @@ func _ready() -> void:
 	_category_tabs.add_item("Combat")
 	_category_tabs.add_item("Survival")
 	_category_tabs.add_item("Meta")
-	_category_tabs.add_item("Unlock")
 	_category_tabs.item_selected.connect(func(_idx: int): _refresh_list())
 	filter_row.add_child(_category_tabs)
 

@@ -253,6 +253,8 @@ static func templates_for_route_event(key: String) -> Array:
 			out.append(e[5])
 		"spider", "cave_spider":
 			out.append(e[3])
+		"fire_swarm":
+			out.append(m[6].duplicate(true))
 		"bandit", "thug", "bandit_thug":
 			out.append(e[0])
 		"archer", "bandit_archer":
@@ -296,6 +298,35 @@ static func templates_for_route_event(key: String) -> Array:
 		"guards", "enforcer_duo":
 			out.append(m[0])
 			out.append(e[0])
+		"soldier_hard":
+			out.append(m[0].duplicate(true))
+			out.append(e[1].duplicate(true))
+		"grief_stricken_knight":
+			out.append(h[0].duplicate(true))
+		"wolf_pack":
+			out.append(e[5].duplicate(true))
+			out.append(e[5].duplicate(true))
+		"wolf_ambush":
+			out.append(e[5].duplicate(true))
+		"forest_cursed":
+			out.append(e[3].duplicate(true))
+			out.append(e[4].duplicate(true))
+		"altar_guardian":
+			out.append(m[1].duplicate(true))
+			out.append(m[3].duplicate(true))
+		"scavenger_raid":
+			out.append(e[0].duplicate(true))
+			out.append(e[2].duplicate(true))
+		"angry_gamblers":
+			out.append(e[0].duplicate(true))
+			out.append(e[1].duplicate(true))
+		"merchant_guard":
+			out.append(m[0].duplicate(true))
+			out.append(m[1].duplicate(true))
+		"bone_road_sentinel":
+			out.append(h[2].duplicate(true))
+		"enraged_giant":
+			out.append(h[3].duplicate(true))
 		"ambush", "strange_man":
 			out.append(m[0])
 		"blood_oak_bloom":
@@ -551,7 +582,7 @@ static func templates_for_route_event(key: String) -> Array:
 			out.append(
 				{
 					"name": "Ancient Ashen Dragon",
-					"hp": 175, "dmg": 8, "stamina": 8,
+					"hp": 160, "dmg": 7, "stamina": 8,
 					"block_chance": 0.18, "block_dr": 0.45,
 					"skills": [
 						"res://resources/skills/dragon_bite.tres",

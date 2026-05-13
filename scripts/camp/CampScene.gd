@@ -121,24 +121,19 @@ func _ready() -> void:
 		heal_popup.text = "+%d HP" % healed_amount
 		heal_popup.visible = true
 		_fade_out_popup()
+	_trigger_rest_micro_event()
 
 	var sprite_layer: Node2D = $Stage/SpriteLayer
 	_knight_anchor = Node2D.new()
 	sprite_layer.add_child(_knight_anchor)
-	var dead_sheet := load("res://resources/assets/sprites/knight/Dead.png") as Texture2D
-	if dead_sheet:
-		var sleeping_frame := AtlasTexture.new()
-		sleeping_frame.atlas = dead_sheet
-		# Dead sheet is 480x86 with 5 frames; use final frame as sleeping pose.
-		sleeping_frame.region = Rect2(384, 0, 96, 86)
-		var sleep_sprite := Sprite2D.new()
-		sleep_sprite.texture = sleeping_frame
-		sleep_sprite.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-		sleep_sprite.centered = true
-		sleep_sprite.offset = Vector2(0.0, -43.0)
+	var knight_draw_script: Script = load("res://scripts/ui/CharacterSprite.gd") as Script
+	if knight_draw_script:
+		var sleep_sprite := knight_draw_script.new() as Node2D
+		sleep_sprite.rotation_degrees = 90.0
+		sleep_sprite.position = Vector2(-16.0, -8.0)
 		_knight_anchor.add_child(sleep_sprite)
 	else:
-		push_error("CampScene: Dead.png failed to load for sleeping sprite")
+		push_error("CampScene: CharacterSprite.gd failed to load for sleeping sprite")
 
 	_layout_stage()
 
@@ -209,6 +204,38 @@ func _refresh_all_panels() -> void:
 	_refresh_craft_list()
 	_refresh_equipment_slots()
 	_refresh_inspect_panel()
+
+
+func _trigger_rest_micro_event() -> void:
+	if _em == null:
+		return
+	var roll: int = randi() % 4
+	match roll:
+		0:
+			heal_popup.text = "You dream a name you almost remember. +10 XP"
+			heal_popup.visible = true
+			_em.add_xp(10)
+			_em.set_flag("dream_visited")
+		1:
+			heal_popup.text = "A fist-sized moth rests on your hand. The fire goes quiet."
+			heal_popup.visible = true
+			var rs: Node = get_node_or_null("/root/RunStats")
+			if rs and rs.has_method("record_lore_shard"):
+				rs.call("record_lore_shard", "camp_moth", "A pale moth sat in the firelight without burning.")
+		2:
+			if int(_em.player_con) >= 3:
+				heal_popup.text = "You wake rested. +6 HP"
+				heal_popup.visible = true
+				var max_hp: int = _get_effective_max_hp()
+				var hp_now: int = _em.player_hp_carry if _em.player_hp_carry >= 0 else max_hp
+				_em.player_hp_carry = mini(max_hp, hp_now + 6)
+			else:
+				heal_popup.text = "Something circled camp all night. -1 stamina next combat."
+				heal_popup.visible = true
+				_em.set_flag("camp_tired")
+		_:
+			heal_popup.text = "The fire cracks. Nobody talks. You keep watch."
+			heal_popup.visible = true
 
 
 func _get_equipment_bonuses() -> Dictionary:

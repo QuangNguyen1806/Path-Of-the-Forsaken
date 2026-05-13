@@ -5,12 +5,12 @@
 [resource]
 script = ExtResource("1_item")
 item_id = "haunted_blade"
-display_name = "Haunted Blade"
-description = "A mourning steel edge that drinks fear and leaves frostbite scars."
+display_name = "Gravebound Greaves"
+description = "Funeral greaves that steady your stance in cursed ground."
 item_kind = 0
-equip_slot = 5
+equip_slot = 3
 rarity = 3
-str_bonus = 2
-base_damage_bonus = 5
-block_chance_bonus = 0.02
-tags = PackedStringArray("boss_craft", "haunted", "weapon")
+con_bonus = 2
+max_hp_bonus = 14
+block_reduction_bonus = 0.04
+tags = PackedStringArray("boss_craft", "haunted", "leggings")
