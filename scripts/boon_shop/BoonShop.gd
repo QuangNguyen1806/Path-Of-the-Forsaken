@@ -2,6 +2,7 @@ extends Node
 
 const THEME_PATH := "res://resources/ui/game_theme.tres"
 const MAIN_MENU_SCENE_PATH := "res://scenes/main_menu/MainMenu.tscn"
+const PERK_SHOP_BG_PATH := "res://resources/assets/background/perk_shop.png"
 
 var _coin_label: Label
 var _list: VBoxContainer
@@ -9,6 +10,9 @@ var _category_tabs: OptionButton
 
 
 func _ready() -> void:
+	var music: Node = get_node_or_null("/root/MusicManager")
+	if music and music.has_method("play_bgm"):
+		music.call("play_bgm", "menu_theme")
 	var theme: Theme
 	if ResourceLoader.exists(THEME_PATH):
 		theme = load(THEME_PATH) as Theme
@@ -19,10 +23,20 @@ func _ready() -> void:
 		root.theme = theme
 	add_child(root)
 
-	var bg := ColorRect.new()
-	bg.color = Color(0.06, 0.07, 0.09, 1.0)
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	root.add_child(bg)
+	var bg_tex: Texture2D = load(PERK_SHOP_BG_PATH) as Texture2D if ResourceLoader.exists(PERK_SHOP_BG_PATH) else null
+	if bg_tex:
+		var bg_img := TextureRect.new()
+		bg_img.set_anchors_preset(Control.PRESET_FULL_RECT)
+		bg_img.texture = bg_tex
+		bg_img.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		bg_img.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		bg_img.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		root.add_child(bg_img)
+	else:
+		var bg := ColorRect.new()
+		bg.color = Color(0.06, 0.07, 0.09, 1.0)
+		bg.set_anchors_preset(Control.PRESET_FULL_RECT)
+		root.add_child(bg)
 
 	var margin := MarginContainer.new()
 	margin.set_anchors_preset(Control.PRESET_FULL_RECT)

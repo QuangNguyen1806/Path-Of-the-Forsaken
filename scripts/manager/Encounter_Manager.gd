@@ -5,9 +5,9 @@
 class_name Encounter_Manager
 extends Node
 
-const TOTAL_ENCOUNTERS: int = 9
+const TOTAL_ENCOUNTERS: int = 15
 const ACT_COUNT: int = 3
-const ENCOUNTERS_PER_ACT: Array[int] = [3, 3, 3]
+const ENCOUNTERS_PER_ACT: Array[int] = [5, 5, 5]
 
 const XP_TO_LEVEL: Array = [0, 0, 7, 15, 25, 35, 50, 70, 90, 120, 150]
 

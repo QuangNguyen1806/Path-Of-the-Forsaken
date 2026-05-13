@@ -5,6 +5,7 @@ extends Object
 const _IMG_CAMP: String = "res://resources/assets/background/bg_camp.jpg"
 const _IMG_COMBAT1: String = "res://resources/assets/background/bg_combat_1.png"
 const _IMG_SHOP: String = "res://resources/assets/background/bg_shop.png"
+const _IMG_TRAITOR_MERCHANT_SHOP: String = "res://resources/assets/background/traitor_merchant_background.png"
 const _IMG_POTION_STORE: String = "res://resources/assets/routeimage/PotionStore.png"
 const _IMG_INSIDE_POTION_STORE: String = "res://resources/assets/background/InsidePotionStore.png"
 const _IMG_MAN_SUIT: String = "res://resources/assets/routeimage/ManInSuit.png"
@@ -52,6 +53,7 @@ const _IMG_THE_ARCHITECT_PROPHECY: String = "res://resources/assets/routeimage/t
 const _IMG_THE_NAME_EATER_PRELUDE: String = "res://resources/assets/routeimage/the_name-eater_prelude.png"
 const _IMG_THE_LAST_EXILE: String = "res://resources/assets/routeimage/the_last_exile.png"
 const _IMG_THE_ACCORD_RECKONING: String = "res://resources/assets/routeimage/the_accord_reckoning.png"
+const _IMG_YOUR_MESSAGE_FOUND: String = "res://resources/assets/routeimage/your_message_found.png"
 
 static var _events: Dictionary = {}
 static var _inited: bool = false
@@ -250,11 +252,9 @@ static func _w(
 
 static func _build_pool() -> void:
 	_FOREST_POOL = [
-		_w("evt_taco_stand", 12, "Taco Stand", "A totally not suspicious looking taco stand in the middle of the forest...", _IMG_SHOP, 0, {"act": 1, "category": "shop"}),
 		_w("evt_potion_store", 12, "Potion Store", "A Potion store in the middle of the forest", _IMG_POTION_STORE, 0, {"act": 1, "category": "shop"}),
 		_w("evt_chest", 10, "Chest", "A suspicious-looking chest in the middle of the forest...", _IMG_CHEST_FOREST, 0, {"act": 1, "category": "scavenge"}),
 		_w("evt_cursed_ring", 8, "Corpse in the Ditch", "A corpse with a ring that should have stayed buried.", _IMG_CURSED_RING, 0, {"act": 1, "category": "risk", "arc_id": "forest_debt"}),
-		_w("evt_reliquary", 7, "Locked Reliquary", "Chains, wax, and a bad idea waiting for hands.", _IMG_LOCKED_RELIQUARY, 0, {"act": 1, "category": "risk", "arc_id": "relic_arc"}),
 		_w("evt_sword_stone", 8, "Sword in Stone", "A shiny looking sword is embedded in a stone.", _IMG_SWORD_STONE, 0, {"act": 1, "category": "story"}),
 		_w("evt_blood_oak_bargain", 7, "Blood Oak Bargain", "A red-leaf oak asks payment before it offers power.", _IMG_BLOOD_OAK_BARGAIN, 0, {"act": 1, "category": "risk"}),
 		_w("evt_trapper_camp", 8, "Trapper Camp", "A rough camp offers supplies and questionable opportunities.", _IMG_TRAPPER_CAMP, 0, {"act": 1, "category": "shop"}),
@@ -269,7 +269,6 @@ static func _build_pool() -> void:
 		_w("evt_the_old_map", 8, "Old Patrol Map", "A dead scout still grips a half-soaked map tube.", _IMG_THE_OLD_MAP, 0, {"act": 1, "category": "story"}),
 		_w("evt_the_gambler_camp", 8, "Gambler Camp", "Dice clatter around a fire and someone waves you over.", _IMG_THE_GAMBLER_CAMP, 0, {"act": 1, "category": "risk"}),
 		_w("evt_the_forsaken_message", 6, "Stone Message", "A carved note in old chisel marks asks you to walk east at dawn.", _IMG_THE_FORSAKEN_MESSAGE, 0, {"act": 1, "category": "story", "arc_id": "forsaking"}),
-		_w("evt_the_road_remembers", 5, "Roadside Echo", "Someone left words on the stone that feel uncomfortably familiar.", _IMG_CAMP, 0, {"act": 1, "category": "story", "once_per_run": true, "arc_id": "forsaking"}),
 		_w("evt_witch_debt", 8, "Debt Comes Due", "The witch remembers the ring.", _IMG_WITCH_DEBT, 0, {"act": 2, "category": "story", "requires_flag": "has_cursed_ring", "arc_id": "forest_debt"}),
 		_w("evt_ring_resolution", 6, "Ring Resolution", "Settle the ring's debt before it settles yours.", _IMG_RING_RESOLUTION, 0, {"act": 2, "category": "story", "requires_flag": "has_cursed_ring", "once_per_run": true, "arc_id": "forest_debt"}),
 		_w("evt_relic_smuggler", 6, "Relic Smuggler", "A smuggler carries forbidden relic stock through the trees.", _IMG_RELIC_SMUGGLER, 0, {"act": 2, "category": "risk", "arc_id": "relic_arc"}),
@@ -285,13 +284,12 @@ static func _build_pool() -> void:
 		_w("evt_the_knight_again", 5, "The Knight Again", "The weeping knight reappears, somehow even louder than before.", _IMG_THE_KNIGHT_AGAIN, 0, {"act": 2, "category": "story", "requires_flag": "befriended_weeping_knight", "once_per_run": true, "arc_id": "forsaking"}),
 		_w("evt_man_suit", 6, "Man in a Suit", "A strange man in a suit. He seems to offer something.", _IMG_MAN_SUIT, 0, {"act": 3, "category": "story"}),
 		_w("evt_king_forest", 7, "King Of The Forest", "A self-proclaimed \"king of the forest\" stands in the distance.", _IMG_KING_FOREST, 0, {"act": 3, "category": "subclass", "once_per_run": true}),
-		_w("evt_strange_man", 7, "Strange Man", "A man blocks the road with a calm threat.", _IMG_COMBAT1, 0, {"act": 3, "category": "combat_only"}),
 		_w("evt_mercenary_oath", 6, "Mercenary Oath", "Three banners offer three different creeds.", _IMG_MERCENARY_OATH, 0, {"act": 3, "category": "story", "once_per_run": true}),
 		_w("evt_debt_collectors", 7, "Debt Collectors", "Ledger-keepers demand what the road says you owe.", _IMG_DEBT_COLLECTORS, 0, {"act": 3, "category": "risk", "requires_flag": "has_cursed_ring", "arc_id": "forest_debt"}),
 		_w("evt_last_campfire", 7, "Last Campfire", "A final rest asks whether you want safety or momentum.", _IMG_LAST_CAMPFIRE, 0, {"act": 3, "category": "story", "once_per_run": true}),
 		_w("evt_the_name_eater_prelude", 7, "Name-Eater Prelude", "You finally see the engine that erases people from memory.", _IMG_THE_NAME_EATER_PRELUDE, 0, {"act": 3, "category": "story", "once_per_run": true, "arc_id": "forsaking"}),
 		_w("evt_the_last_exile", 6, "The Last Exile", "Someone you once helped waits by the final gate.", _IMG_THE_LAST_EXILE, 0, {"act": 3, "category": "story", "requires_flag": "exile_knows_your_goal", "once_per_run": true, "arc_id": "forsaking"}),
-		_w("evt_your_message_found", 6, "Your Message Found", "Someone answered the words you carved back in the Wilds.", _IMG_CAMP, 0, {"act": 3, "category": "story", "requires_flag": "left_message", "once_per_run": true, "arc_id": "forsaking"}),
+		_w("evt_your_message_found", 6, "Your Message Found", "Someone answered the words you carved back in the Wilds.", _IMG_YOUR_MESSAGE_FOUND, 0, {"act": 3, "category": "story", "requires_flag": "left_message", "once_per_run": true, "arc_id": "forsaking"}),
 		_w("evt_the_accord_reckoning", 8, "Accord Reckoning", "At the final door, your choices come due.", _IMG_THE_ACCORD_RECKONING, 0, {"act": 3, "category": "story", "once_per_run": true, "arc_id": "forsaking"}),
 		_w("evt_boss_king_forest", 100, "Boss: Group of Evil Bandits", "A ruthless bandit crew locks down the forest road.", _IMG_FOREST_BANDITS, 0, {"act": 1, "category": "boss", "is_boss": true, "once_per_run": true}),
 		_w("evt_boss_haunted", 100, "Boss: Haunted Clearing", "The clearing itself rises to strike you down.", _IMG_HAUNTED_BOSS, 0, {"act": 2, "category": "boss", "is_boss": true, "once_per_run": true}),
@@ -324,27 +322,6 @@ static func _build_events() -> void:
 		},
 	}
 	# Shops
-	_events["evt_taco_stand"] = {
-		"start": "a",
-		"steps": {
-			"a": _st(
-				_IMG_SHOP,
-				"Taco Stand",
-				"A totally not suspicious looking taco stand in the middle of the forest has somehow found the flattest patch of dirt between two ancient trees. A hand-painted menu swings from a nail. The smell is warm, spicy, and almost convincing enough to ignore the fact that there is no road wide enough for this stand to have arrived here honestly.",
-				[
-					{
-						"label": "Order food (open taco shop)",
-						"outcome": "shop",
-						"shop_preset": "taco_stand",
-						"shop_title": "Taco Stand",
-						"shop_bg": _IMG_SHOP,
-						"post_shop_fight": "",
-					},
-					_cc("This is too suspicious. Move on.", ""),
-				],
-			),
-		},
-	}
 	_events["evt_potion_store"] = {
 		"start": "a",
 		"steps": {
@@ -1600,9 +1577,9 @@ static func _build_events() -> void:
 		"start": "a",
 		"steps": {
 			"a": _st(
-				_IMG_COMBAT1,
+				_IMG_HAUNTED_BOSS,
 				"Haunted Clearing",
-				"Fog closes in. Bells ring where no towers stand. The dead gather at your feet.",
+				"Fog closes in. Bells ring with no tower. The dead gather around you.",
 				[_cc("Hold the clearing", "haunted_boss")],
 			),
 		},
@@ -1841,27 +1818,13 @@ static func _build_events() -> void:
 			"east_repeat": _st(_IMG_THE_FORSAKEN_MESSAGE, "Nothing Again", "You've walked east before. Same silence, same cold stones, same empty ground.", [_cc("Return to the trail", "forest_default")]),
 		},
 	}
-	_events["evt_the_road_remembers"] = {
-		"start": "a",
-		"steps": {
-			"a": _st(
-				_IMG_CAMP,
-				"Roadside Echo",
-				"{echo_line}",
-				[
-					{"label": "Stand there a moment", "outcome": "add_xp", "xp": 12, "then_combat": "forest_soft"},
-					{"label": "Keep walking", "outcome": "add_xp", "xp": 6, "then_combat": "forest_default"},
-				],
-			),
-		},
-	}
 	_events["evt_the_exile_returns"] = {
 		"start": "a",
 		"steps": {
 			"a": _st(
 				_IMG_THE_EXILE_RETURNS,
 				"Exile Returns",
-				"She steps out of the fog with a new scar and steadier eyes. \"I said I wouldn't forget,\" she says, handing you a cloth bundle.",
+				"She steps out of the fog and hands you a cloth bundle. \"I said I would not forget,\" she says.",
 				[
 					{"label": "Take the gift", "outcome": "loot", "loot": [{"item_id": "exile_token", "qty": 1}], "grants_flag": "exile_knows_your_goal", "then_combat": "forest_medium"},
 				],
@@ -1874,18 +1837,18 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_THE_TRAITOR_MERCHANT,
 				"Traitor Merchant",
-				"The merchant is too cheerful. The prices are too good. You've been in the wilds long enough to know something is wrong.",
+				"The merchant smiles too much, and the prices are too low. Something feels off.",
 				[
-					{"label": "Shop normally", "outcome": "shop", "shop_preset": "mixed", "grants_flag": "trusted_merchant"},
+					{"label": "Shop normally", "outcome": "shop", "shop_preset": "mixed", "shop_title": "Traitor Merchant", "shop_bg": _IMG_TRAITOR_MERCHANT_SHOP, "grants_flag": "trusted_merchant"},
 					{"label": "Confront them (STR 4+)", "check": "STR", "threshold": 4, "pass_next": "confess", "fail_next": "fight"},
 					{"label": "You eat nothing from their cart (CON 3+)", "check": "CON", "threshold": 3, "pass_next": "careful", "fail_next": "shop_anyway"},
 				],
 			),
-			"confess": _st(_IMG_THE_TRAITOR_MERCHANT, "Cracked Smile", "The smile drops. They admit they expected easier marks and shove a bonus trinket across the table to buy your silence.", [{"label": "Take bonus and browse", "outcome": "loot", "loot": [{"item_id": "minor_healing_potion", "qty": 1}], "next_step": "shop_discount"}]),
-			"shop_discount": _st(_IMG_THE_TRAITOR_MERCHANT, "Business Continues", "The merchant keeps glancing at the tree line while pretending nothing happened.", [{"label": "Open the stall", "outcome": "shop", "shop_preset": "mixed", "grants_flag": "confronted_merchant"}]),
+			"confess": _st(_IMG_THE_TRAITOR_MERCHANT, "Cracked Smile", "The smile fades. They confess and offer you a bonus item to keep quiet.", [{"label": "Take bonus and browse", "outcome": "loot", "loot": [{"item_id": "minor_healing_potion", "qty": 1}], "next_step": "shop_discount"}]),
+			"shop_discount": _st(_IMG_THE_TRAITOR_MERCHANT, "Business Continues", "They act normal, but keep watching the tree line.", [{"label": "Open the stall", "outcome": "shop", "shop_preset": "mixed", "shop_title": "Traitor Merchant", "shop_bg": _IMG_TRAITOR_MERCHANT_SHOP, "grants_flag": "confronted_merchant"}]),
 			"fight": _st(_IMG_THE_TRAITOR_MERCHANT, "No More Smiling", "The merchant whistles once and armed escorts step out from behind the cart.", [_cc("Fight the guards", "merchant_guard")]),
 			"careful": _st(_IMG_THE_TRAITOR_MERCHANT, "Paranoid Pays", "You touch nothing, drink nothing, and notice powder on one ration bundle that was never meant for you.", [{"label": "Take the lesson and shop", "outcome": "add_xp", "xp": 20, "next_step": "shop_anyway"}]),
-			"shop_anyway": _st(_IMG_THE_TRAITOR_MERCHANT, "Coin Over Comfort", "Whatever this merchant is, coin still spends the same.", [{"label": "Browse anyway", "outcome": "shop", "shop_preset": "mixed"}]),
+			"shop_anyway": _st(_IMG_THE_TRAITOR_MERCHANT, "Coin Over Comfort", "Whatever this merchant is, coin still spends the same.", [{"label": "Browse anyway", "outcome": "shop", "shop_preset": "mixed", "shop_title": "Traitor Merchant", "shop_bg": _IMG_TRAITOR_MERCHANT_SHOP}]),
 		},
 	}
 	_events["evt_the_bone_road"] = {
@@ -1948,7 +1911,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_THE_ARCHITECT_PROPHECY,
 				"Architect Prophecy",
-				"Found on a dead Forsaken: a letter from \"The Architect.\" \"They will reach the Third Road. One of you will stop them there. I don't care which.\"",
+				"You find a letter on a dead Forsaken. It is signed by \"The Architect.\" It says one of you will die at the Third Road.",
 				[
 					{"label": "Read it slowly", "outcome": "lore_shard", "shard_id": "lore_architect_prophecy", "lore_text": "The Architect predicts your arrival at the Third Road and treats every exile as a disposable stopper.", "xp": 30, "grants_flag": "knows_the_architect", "then_combat": "forest_soft"},
 					{"label": "Burn it", "outcome": "add_xp", "xp": 15, "grants_flag": "burned_prophecy", "then_combat": "forest_default"},
@@ -1963,7 +1926,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_THE_MIRROR_POOL,
 				"Mirror Pool",
-				"The water is flat as glass. Your reflection blinks a heartbeat late and mouths a name you haven't heard since before the Forsaking.",
+				"The water is still. Your reflection moves a little late and says a name you remember.",
 				[
 					{"label": "Answer it", "outcome": "full_heal", "grants_flag": "acknowledged_self", "then_combat": "forest_medium"},
 					{"label": "Deny it", "outcome": "add_xp", "xp": 40, "grants_flag": "denied_self", "then_combat": "forest_hard"},
@@ -1978,7 +1941,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_THE_KNIGHT_AGAIN,
 				"The Knight Again",
-				"He's still on the road. New horse. He waves like you're old friends, which somehow you are.",
+				"He is back on the road with a new horse. He waves at you like an old friend.",
 				[
 					{"label": "\"That's... fine.\"", "outcome": "heal_carry", "amount": 20, "next_step": "xp"},
 					{"label": "Ask him to stop talking about you", "next": "quiet"},
@@ -1994,7 +1957,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_THE_NAME_EATER_PRELUDE,
 				"Name-Eater Prelude",
-				"You finally see it in full: an engine of glass and law-iron drinking threads of light and filing them into silence. So this is what unmade you.",
+				"You finally see the machine that erased your name. It pulls in light and leaves silence behind.",
 				[
 					{"label": "Study the machine", "outcome": "lore_shard", "shard_id": "lore_name_eater", "lore_text": "The Name-Eater was built to stabilize memory. Then the Accord discovered what else it could erase.", "xp": 50, "then_combat": "forest_medium"},
 					{"label": "Try to sabotage from afar (STR 5+)", "check": "STR", "threshold": 5, "pass_next": "sabotage_ok", "fail_next": "sabotage_fail"},
@@ -2009,7 +1972,7 @@ static func _build_events() -> void:
 		"start": "a",
 		"steps": {
 			"a": _st(
-				_IMG_CAMP,
+				_IMG_YOUR_MESSAGE_FOUND,
 				"Your Message Found",
 				"Your old carving has an answer now: \"I found this. I kept walking. - Z.\" The letters are fresh enough that the dust hasn't settled in them.",
 				[
@@ -2025,7 +1988,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_THE_LAST_EXILE,
 				"The Last Exile",
-				"She's waiting at the final gate. \"I followed you,\" she says. \"I know what you're trying to do. I'm coming anyway.\"",
+				"She waits at the final gate. \"I know what you are trying to do,\" she says. \"I am coming with you.\"",
 				[
 					{"label": "Fight together", "outcome": "heal_carry", "amount": 20, "next_step": "resolve"},
 					{"label": "Ask her to stay back", "outcome": "add_xp", "xp": 25, "then_combat": "forest_default"},
@@ -2040,7 +2003,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_THE_ACCORD_RECKONING,
 				"Accord Reckoning",
-				"A sealed door bars the final chamber. Above it: ONLY THOSE WHO REMEMBER THEMSELVES MAY ENTER. The words feel less like law and more like accusation.",
+				"A sealed door blocks the final chamber. The words above it read: ONLY THOSE WHO REMEMBER THEMSELVES MAY ENTER.",
 				[
 					{"label": "Reclaim your name", "outcome": "run_end", "end_message": "You speak your stolen name out loud. The lock answers. The road still hurts, but it no longer forgets you."},
 					{"label": "Destroy the Accord", "outcome": "run_end", "end_message": "You shatter the seal and the old laws with it. The world remembers too much, too fast, and none of it is clean."},

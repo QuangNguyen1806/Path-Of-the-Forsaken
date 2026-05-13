@@ -19,6 +19,9 @@ const TAB_CONTENT := {
 
 
 func _ready() -> void:
+	var music: Node = get_node_or_null("/root/MusicManager")
+	if music and music.has_method("play_bgm"):
+		music.call("play_bgm", "menu_theme")
 	var theme: Theme
 	if ResourceLoader.exists(THEME_PATH):
 		theme = load(THEME_PATH) as Theme

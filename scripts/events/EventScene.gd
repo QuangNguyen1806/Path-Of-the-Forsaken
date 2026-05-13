@@ -15,6 +15,9 @@ var _banner: Label
 
 
 func _ready() -> void:
+	var music: Node = get_node_or_null("/root/MusicManager")
+	if music and music.has_method("play_bgm"):
+		music.call("play_bgm", "event_theme")
 	_em = get_node_or_null("/root/EncounterManager")
 	if _em == null:
 		get_tree().change_scene_to_file("res://scenes/combat/CombatScene.tscn")

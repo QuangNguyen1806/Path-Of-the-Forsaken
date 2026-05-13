@@ -54,6 +54,7 @@ var _encounter_config: Dictionary = {}
 var _enemy_last_hp: Dictionary = {}
 var _anim_speed_mult: float = 1.0
 var _impact_tween: Tween
+var _final_boss_phase2_music_started: bool = false
 
 var _em: Node
 var _run_inventory: Node
@@ -73,6 +74,7 @@ func _ready() -> void:
 	_setup_player()
 	_setup_player_sprite()
 	_spawn_enemies_and_sprites()
+	_play_combat_music()
 
 	_layout_stage()
 
@@ -268,6 +270,24 @@ func _pick_background() -> void:
 		return
 	var choice: String = paths[randi() % paths.size()]
 	background.texture = load(choice) as Texture2D
+
+
+func _play_combat_music() -> void:
+	var music: Node = get_node_or_null("/root/MusicManager")
+	if music == null or not music.has_method("play_bgm"):
+		return
+	var key: String = "combat_theme"
+	_final_boss_phase2_music_started = false
+	var boss_fight: bool = _em and _em.has_method("is_boss_encounter") and bool(_em.call("is_boss_encounter"))
+	if boss_fight:
+		var act: int = int(_em.current_act) if _em else 1
+		if _is_dragon_boss_fight() or act >= 3:
+			key = "boss_final_phase1_theme"
+		elif act == 2:
+			key = "boss_act2_theme"
+		else:
+			key = "boss_act1_theme"
+	music.call("play_bgm", key)
 
 
 func _on_viewport_resized() -> void:
@@ -469,6 +489,13 @@ func _on_enemy_hp_changed(new_hp: int, _max_hp: int, enemy: Node) -> void:
 	var last_hp: int = int(_enemy_last_hp.get(enemy, new_hp))
 	if new_hp < last_hp:
 		_impact_feedback(new_hp <= 0)
+	if (not _final_boss_phase2_music_started) and _is_dragon_boss_fight():
+		var enemy_name: String = String(enemy.entity_name).to_lower()
+		if enemy_name.find("dragon") >= 0 and _max_hp > 0 and new_hp > 0 and new_hp <= int(round(float(_max_hp) * 0.5)):
+			var music: Node = get_node_or_null("/root/MusicManager")
+			if music and music.has_method("play_bgm"):
+				music.call("play_bgm", "boss_final_phase2_theme")
+				_final_boss_phase2_music_started = true
 	_enemy_last_hp[enemy] = new_hp
 
 

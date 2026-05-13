@@ -13,6 +13,9 @@ const CARD_BG_COLORS: Array[Color] = [
 
 
 func _ready() -> void:
+	var music: Node = get_node_or_null("/root/MusicManager")
+	if music and music.has_method("play_bgm"):
+		music.call("play_bgm", "route_theme")
 	EventDebug.log("RouteScene", "_ready (Where To Next?)")
 	if _em == null:
 		push_error("RouteScene: EncounterManager missing")
@@ -122,6 +125,8 @@ func _ready() -> void:
 
 
 func _make_route_card(entry: Dictionary, card_index: int) -> Control:
+	var run_cfg: Node = get_node_or_null("/root/RunConfig")
+	var guided_path_enabled: bool = run_cfg and run_cfg.has_method("has_modifier") and bool(run_cfg.call("has_modifier", "guided_path"))
 	var wrap := Control.new()
 	wrap.custom_minimum_size = Vector2(268, 440)
 	wrap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -156,12 +161,20 @@ func _make_route_card(entry: Dictionary, card_index: int) -> Control:
 	v.add_child(tag)
 	var checks := EventLibrary.get_event_checks(String(entry.get("event_id", "")))
 	var met: PackedStringArray = []
+	var all_checks: PackedStringArray = []
 	for c in checks:
 		var check_kind: String = String((c as Dictionary).get("check", ""))
 		var threshold: int = int((c as Dictionary).get("threshold", 0))
+		all_checks.append("%s %d" % [check_kind, threshold])
 		if _player_meets_check(check_kind, threshold):
 			met.append("%s %d ready" % [check_kind, threshold])
-	if not met.is_empty():
+	if guided_path_enabled and not all_checks.is_empty():
+		var check_lbl := Label.new()
+		check_lbl.text = "Checks: %s" % ", ".join(all_checks)
+		check_lbl.add_theme_font_size_override("font_size", 11)
+		check_lbl.add_theme_color_override("font_color", Color(0.86, 0.86, 0.66))
+		v.add_child(check_lbl)
+	elif not met.is_empty():
 		var check_lbl := Label.new()
 		check_lbl.text = "Checks: %s" % ", ".join(met)
 		check_lbl.add_theme_font_size_override("font_size", 11)
@@ -196,7 +209,7 @@ func _make_route_card(entry: Dictionary, card_index: int) -> Control:
 		preview_panel.add_child(preview_lbl)
 	v.add_child(preview_panel)
 	var blurb := Label.new()
-	blurb.text = String(entry.get("blurb", ""))
+	blurb.text = String(entry.get("blurb", "")) if guided_path_enabled else "Take this path to discover what waits ahead."
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blurb.add_theme_font_size_override("font_size", 14)
 	blurb.add_theme_color_override("font_color", Color(0.88, 0.86, 0.82))

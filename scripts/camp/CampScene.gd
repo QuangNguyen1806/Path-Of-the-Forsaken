@@ -80,6 +80,9 @@ var _fast_mode_toggle: CheckBox
 
 
 func _ready() -> void:
+	var music: Node = get_node_or_null("/root/MusicManager")
+	if music and music.has_method("play_bgm"):
+		music.call("play_bgm", "camp_theme")
 	_log("[CampScene] _ready()")
 
 	get_viewport().size_changed.connect(_on_viewport_resized)

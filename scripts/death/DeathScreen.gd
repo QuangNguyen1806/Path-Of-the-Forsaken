@@ -6,6 +6,9 @@ const PRE_RUN_SCENE_PATH := "res://scenes/main_menu/PreRunSetup.tscn"
 
 
 func _ready() -> void:
+	var music: Node = get_node_or_null("/root/MusicManager")
+	if music and music.has_method("play_bgm"):
+		music.call("play_bgm", "death_theme")
 	var theme: Theme
 	if ResourceLoader.exists(THEME_PATH):
 		theme = load(THEME_PATH) as Theme
