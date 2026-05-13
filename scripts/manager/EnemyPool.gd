@@ -548,7 +548,7 @@ static func templates_for_route_event(key: String) -> Array:
 			out.append(
 				{
 					"name": "Ancient Ashen Dragon",
-					"hp": 190, "dmg": 8, "stamina": 8,
+					"hp": 175, "dmg": 8, "stamina": 8,
 					"block_chance": 0.18, "block_dr": 0.45,
 					"skills": [
 						"res://resources/skills/dragon_bite.tres",
