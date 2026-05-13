@@ -433,6 +433,7 @@ func get_effective_max_hp_for_run() -> int:
 	if meta and meta.has_method("get_run_start_bonuses"):
 		var boons: Dictionary = meta.get_run_start_bonuses()
 		base += int(boons.get("max_hp_flat", 0))
+		base = int(round(float(base) * (1.0 + float(boons.get("max_hp_mult", 0.0)))))
 	var run_cfg: Node = get_node_or_null("/root/RunConfig")
 	if run_cfg and run_cfg.has_method("has_modifier") and run_cfg.call("has_modifier", "glass_cannon"):
 		base = maxi(1, int(round(float(base) * 0.5)))

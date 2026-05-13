@@ -1,7 +1,7 @@
 extends Node
 
-const DEBUG_SCENES := false
-const DEBUG_ANIM := true
+const DEBUG_SCENES := OS.is_debug_build()
+const DEBUG_ANIM := OS.is_debug_build()
 
 const BG_TEXTURE_PATHS: PackedStringArray = [
 	"res://resources/assets/background/bg_combat_1.png",
@@ -44,8 +44,8 @@ var _player_animator: Node2D
 var _player_home_position: Vector2 = Vector2.ZERO
 var _last_player_hp: int = -1
 var _attack_anim_running: bool = false
-var _pending_skill_name: String = ""
-var _pending_target
+var _anim_queue: Array[Dictionary] = []
+var _anim_worker_running: bool = false
 var _is_blocking_visual: bool = false
 var _pending_turn_start_clear: bool = false
 var _block_waiting_for_enemy_round: bool = false
@@ -53,6 +53,14 @@ var _enemy_round_seen_since_block: bool = false
 var _encounter_config: Dictionary = {}
 var _enemy_last_hp: Dictionary = {}
 var _anim_speed_mult: float = 1.0
+var _impact_tween: Tween
+
+var _em: Node
+var _run_inventory: Node
+var _run_cfg: Node
+var _meta: Node
+var _run_stats: Node
+var _loot_toast: Node
 
 
 func _ready() -> void:
@@ -60,36 +68,64 @@ func _ready() -> void:
 
 	get_viewport().size_changed.connect(_on_viewport_resized)
 
+	_cache_autoloads()
 	_pick_background()
+	_setup_player()
+	_setup_player_sprite()
+	_spawn_enemies_and_sprites()
 
-	var em: Node = get_node_or_null("/root/EncounterManager")
-	var run_inventory: Node = get_node_or_null("/root/RunInventory")
+	_layout_stage()
 
+	var enemy_list: Array = enemies_node.get_children()
+	combat_manager.call("setup", player_node, enemy_list, _encounter_config)
+	_wire_combat_signals()
+	_last_player_hp = player_node.current_hp
+
+	var ui: CanvasLayer = $UI as CanvasLayer
+	ui.call("init", player_node, combat_manager)
+
+	_start_combat_flow()
+
+	_log("[CombatScene] _ready() END")
+
+
+func _cache_autoloads() -> void:
+	_em = get_node_or_null("/root/EncounterManager")
+	_run_inventory = get_node_or_null("/root/RunInventory")
+	_run_cfg = get_node_or_null("/root/RunConfig")
+	_meta = get_node_or_null("/root/MetaProgression")
+	_run_stats = get_node_or_null("/root/RunStats")
+	_loot_toast = get_node_or_null("/root/LootToast")
+
+
+func _setup_player() -> void:
 	var player_stats := CharacterStats.new()
 	player_stats.max_hp = 65
 	player_stats.base_damage = 7
 	player_stats.max_stamina = 6
 	player_stats.block_chance = 0.05
 	player_stats.block_damage_reduction = 0.50
-	var meta: Node = get_node_or_null("/root/MetaProgression")
-	if meta and meta.has_method("get_run_start_bonuses"):
-		var boons: Dictionary = meta.get_run_start_bonuses()
+	if _meta and _meta.has_method("get_run_start_bonuses"):
+		var boons: Dictionary = _meta.get_run_start_bonuses()
 		player_stats.max_hp += int(boons.get("max_hp_flat", 0))
+		player_stats.max_hp = int(round(float(player_stats.max_hp) * (1.0 + float(boons.get("max_hp_mult", 0.0)))))
 	player_node.stats = player_stats
 
-	if em:
-		player_node.level = em.player_level
+	if _em:
+		player_node.level = _em.player_level
 		player_node.call("setup")
-		em.restore_player_state(player_node)
-		if bool(em.get("fast_mode_enabled")):
+		_em.restore_player_state(player_node)
+		if bool(_em.get("fast_mode_enabled")):
 			_anim_speed_mult = 0.55
 	else:
 		player_node.level = 5
 		player_node.call("setup")
 
-	_apply_equipment_bonuses_to_player(player_node, run_inventory)
-	_apply_run_modifiers_to_player(player_node, em)
+	_apply_equipment_bonuses_to_player(player_node, _run_inventory)
+	_apply_run_modifiers_to_player(player_node, _em)
 
+
+func _setup_player_sprite() -> void:
 	var knight_anim_script: Script = load("res://scripts/ui/KnightAnimator.gd") as Script
 	if knight_anim_script:
 		_player_sprite_anchor = Node2D.new()
@@ -101,53 +137,40 @@ func _ready() -> void:
 	else:
 		push_error("CombatScene: KnightAnimator.gd failed to load")
 
-	var encounter_index := 0
-	if em:
-		encounter_index = em.current_encounter
 
-	var EnemyScript: Script = load("res://scripts/entities/Enemy.gd") as Script
-	var EnemySpriteScript: Script = load("res://scripts/ui/EnemySprite.gd") as Script
-	if not EnemyScript:
+func _spawn_enemies_and_sprites() -> void:
+	var encounter_index: int = int(_em.current_encounter) if _em else 0
+	var enemy_script: Script = load("res://scripts/entities/Enemy.gd") as Script
+	var enemy_sprite_script: Script = load("res://scripts/ui/EnemySprite.gd") as Script
+	if not enemy_script:
 		push_error("CombatScene: Enemy.gd failed to load")
 
 	var templates: Array = []
-	if em and em.has_method("take_encounter_config"):
-		_encounter_config = em.call("take_encounter_config") as Dictionary
-	if _encounter_config.is_empty() and em and em.has_method("take_event_combat_override"):
-		templates = em.call("take_event_combat_override") as Array
+	if _em and _em.has_method("take_encounter_config"):
+		_encounter_config = _em.call("take_encounter_config") as Dictionary
+	if _encounter_config.is_empty() and _em and _em.has_method("take_event_combat_override"):
+		templates = _em.call("take_event_combat_override") as Array
 		if not templates.is_empty():
 			_encounter_config = {"team": templates, "template": "default", "hazard": ""}
 	if _encounter_config.is_empty():
-		var pending_mod: String = String(em.get("current_battle_mod")) if em else ""
+		var pending_mod: String = String(_em.get("current_battle_mod")) if _em else ""
 		_encounter_config = EnemyPool.pick_config_for_encounter(encounter_index, pending_mod)
-		if em and not pending_mod.is_empty():
-			em.set("current_battle_mod", "")
+		if _em and not pending_mod.is_empty():
+			_em.set("current_battle_mod", "")
 	templates = _encounter_config.get("team", [])
-	var run_cfg: Node = get_node_or_null("/root/RunConfig")
-	if run_cfg and run_cfg.has_method("has_modifier"):
-		if run_cfg.call("has_modifier", "elite_surge") and not templates.is_empty():
+	if _run_cfg and _run_cfg.has_method("has_modifier"):
+		if _run_cfg.call("has_modifier", "elite_surge") and not templates.is_empty():
 			templates.append((templates[0] as Dictionary).duplicate(true))
 	if templates.is_empty():
 		templates = EnemyPool.pick_team_for_encounter(encounter_index)
 		_encounter_config = {"team": templates, "template": "default", "hazard": ""}
-		EventDebug.log(
-			"CombatScene",
-			"enemy team from EnemyPool.pick_team_for_encounter",
-			{"encounter_index": encounter_index, "count": templates.size(), "names": _template_names(templates)}
-		)
-	else:
-		EventDebug.log(
-			"CombatScene",
-			"enemy team from config/override",
-			{"encounter_index": encounter_index, "count": templates.size(), "names": _template_names(templates), "config": _encounter_config}
-		)
 
 	for i in templates.size():
 		var template: Dictionary = templates[i]
-		var enemy: Node = EnemyScript.new()
+		var enemy: Node = enemy_script.new()
 		var stats := CharacterStats.new()
 		var enemy_hp: int = int(template["hp"])
-		if run_cfg and run_cfg.has_method("has_modifier") and run_cfg.call("has_modifier", "softened_enemies"):
+		if _run_cfg and _run_cfg.has_method("has_modifier") and _run_cfg.call("has_modifier", "softened_enemies"):
 			enemy_hp = maxi(1, int(round(float(enemy_hp) * 0.75)))
 		stats.max_hp = enemy_hp
 		stats.base_damage = template["dmg"]
@@ -159,6 +182,8 @@ func _ready() -> void:
 		enemy.xp_reward = template.get("xp", 10)
 		enemy.gold_reward = template.get("gold", 5)
 		enemy.loot_table = LootRegistry.get_loot_table(template)
+		enemy.set_meta("boss_soul_id", String(template.get("boss_soul_id", "")))
+		enemy.set_meta("boss_soul_qty", int(template.get("boss_soul_qty", 1)))
 
 		var e_skills: Array[SkillData] = []
 		for path in template["skills"]:
@@ -175,18 +200,23 @@ func _ready() -> void:
 		enemy.entity_died.connect(func(): _on_enemy_died_visual(captured_enemy))
 		enemy.hp_changed.connect(_on_enemy_hp_changed.bind(captured_enemy))
 
-		if EnemySpriteScript:
+		if _run_cfg and _run_cfg.has_method("has_modifier") and _run_cfg.call("has_modifier", "toxic_opening"):
+			var poison := StatusEffect.new()
+			poison.type = StatusEffect.Type.BLEED
+			poison.duration = 2
+			poison.value = 0.12
+			enemy.apply_status(poison)
+
+		if enemy_sprite_script:
 			var anchor := Node2D.new()
 			stage.add_child(anchor)
 			_enemy_sprite_anchors.append(anchor)
-			var spr: Node = EnemySpriteScript.new()
+			var spr: Node = enemy_sprite_script.new()
 			spr.sprite_type = template.get("sprite_type", "thug")
 			anchor.add_child(spr)
 
-	_layout_stage()
 
-	var enemy_list: Array = enemies_node.get_children()
-	combat_manager.call("setup", player_node, enemy_list, _encounter_config)
+func _wire_combat_signals() -> void:
 	combat_manager.connect("player_skill_animation", _on_player_skill_animation)
 	combat_manager.connect("enemy_skill_animation", _on_enemy_skill_animation)
 	combat_manager.connect("ally_skill_animation", _on_ally_skill_animation)
@@ -196,22 +226,32 @@ func _ready() -> void:
 	combat_manager.connect("enemy_turn_started", _on_enemy_turn_started_visual)
 	player_node.hp_changed.connect(_on_player_hp_changed)
 	player_node.entity_died.connect(_on_player_died_visual)
-	_last_player_hp = player_node.current_hp
 
-	var ui: CanvasLayer = $UI as CanvasLayer
-	ui.call("init", player_node, combat_manager)
 
+func _start_combat_flow() -> void:
 	combat_manager.call("start_combat")
 	combat_manager.connect("combat_ended", _on_combat_ended)
 
-	_log("[CombatScene] _ready() END")
-
 
 func _pick_background() -> void:
+	var act: int = int(_em.current_act) if _em else 1
+	var encounter_idx: int = int(_em.current_encounter) if _em else 0
+	var by_act: Dictionary = {
+		1: [BG_TEXTURE_PATHS[0]],
+		2: [BG_TEXTURE_PATHS[1]],
+		3: [BG_TEXTURE_PATHS[2]],
+	}
+	var source: Array = by_act.get(act, BG_TEXTURE_PATHS)
+	if encounter_idx >= 5 and act >= 2:
+		source = [BG_TEXTURE_PATHS[act - 1], BG_TEXTURE_PATHS[2]]
 	var paths: Array[String] = []
-	for p in BG_TEXTURE_PATHS:
+	for p in source:
 		if ResourceLoader.exists(p):
 			paths.append(p)
+	if paths.is_empty():
+		for p in BG_TEXTURE_PATHS:
+			if ResourceLoader.exists(p):
+				paths.append(p)
 	if paths.is_empty():
 		push_error("CombatScene: No combat background textures found")
 		return
@@ -256,12 +296,9 @@ func _log(msg: String) -> void:
 
 
 func _on_combat_ended(player_won: bool) -> void:
-	var em: Node = get_node_or_null("/root/EncounterManager")
-	var run_inventory: Node = get_node_or_null("/root/RunInventory")
-
 	if player_won:
-		if em and _is_dragon_boss_fight() and em.has_method("mark_final_dragon_defeated"):
-			em.call("mark_final_dragon_defeated")
+		if _em and _is_dragon_boss_fight() and _em.has_method("mark_final_dragon_defeated"):
+			_em.call("mark_final_dragon_defeated")
 		var rolled_drops: Array[Dictionary] = []
 		for enemy in enemies_node.get_children():
 			if enemy.loot_table == null:
@@ -269,27 +306,25 @@ func _on_combat_ended(player_won: bool) -> void:
 			var drops: Array[Dictionary] = enemy.loot_table.roll_drops()
 			for entry in drops:
 				rolled_drops.append(entry)
-		if run_inventory and not rolled_drops.is_empty():
-			run_inventory.call("apply_loot", rolled_drops)
-		if run_inventory:
-			_grant_boss_soul_drop(run_inventory)
+		if _run_inventory and not rolled_drops.is_empty():
+			_run_inventory.call("apply_loot", rolled_drops)
+		if _run_inventory:
+			_grant_boss_soul_drop(_run_inventory)
 
-		if em:
+		if _em:
 			for enemy in enemies_node.get_children():
 				player_node.gold += enemy.gold_reward
-				var run_stats: Node = get_node_or_null("/root/RunStats")
-				if run_stats and run_stats.has_method("record_gold_gain"):
-					run_stats.call("record_gold_gain", int(enemy.gold_reward))
-				em.add_xp(enemy.xp_reward)
-			var run_cfg_local: Node = get_node_or_null("/root/RunConfig")
-			if run_cfg_local and run_cfg_local.has_method("has_modifier") and run_cfg_local.call("has_modifier", "cursed_loot"):
+				if _run_stats and _run_stats.has_method("record_gold_gain"):
+					_run_stats.call("record_gold_gain", int(enemy.gold_reward))
+				_em.add_xp(enemy.xp_reward)
+			if _run_cfg and _run_cfg.has_method("has_modifier") and _run_cfg.call("has_modifier", "cursed_loot"):
 				player_node.current_hp = maxi(1, player_node.current_hp - 2)
 				player_node.hp_changed.emit(player_node.current_hp, player_node.stats.get_max_hp())
-			player_node.level = em.player_level
-			player_node.set("xp", em.player_xp)
-			em.save_player_state(player_node)
-			await get_tree().create_timer(_post_combat_delay_sec(em)).timeout
-			em.next_encounter_or_camp()
+			player_node.level = _em.player_level
+			player_node.set("xp", _em.player_xp)
+			_em.save_player_state(player_node)
+			await get_tree().create_timer(_post_combat_delay_sec(_em)).timeout
+			_em.next_encounter_or_camp()
 		else:
 			await get_tree().create_timer(1.2).timeout
 			get_tree().reload_current_scene()
@@ -298,32 +333,20 @@ func _on_combat_ended(player_won: bool) -> void:
 
 
 func _grant_boss_soul_drop(run_inventory: Node) -> void:
-	var names: PackedStringArray = []
+	var granted_souls: Dictionary = {}
 	for enemy in enemies_node.get_children():
-		names.append(String(enemy.entity_name))
-	if "Ancient Ashen Dragon" in names:
-		run_inventory.call("add_item", "dragon_hide", 3)
-		var toast_d: Node = get_node_or_null("/root/LootToast")
-		if toast_d and toast_d.has_method("show_message"):
-			toast_d.call("show_message", "+Dragon Hide x3")
-		return
-	if "Bandit Captain" in names or "Bandit Brute" in names or "Bandit Lancer" in names:
-		run_inventory.call("add_item", "bandit_soul", 1)
-		var toast: Node = get_node_or_null("/root/LootToast")
-		if toast and toast.has_method("show_message"):
-			toast.call("show_message", "+Bandit Soul")
-		return
-	if "Haunted Sovereign" in names:
-		run_inventory.call("add_item", "haunted_soul", 1)
-		var toast_h: Node = get_node_or_null("/root/LootToast")
-		if toast_h and toast_h.has_method("show_message"):
-			toast_h.call("show_message", "+Haunted Soul")
-		return
-	if "The Strange Man" in names:
-		run_inventory.call("add_item", "strange_soul", 1)
-		var toast_s: Node = get_node_or_null("/root/LootToast")
-		if toast_s and toast_s.has_method("show_message"):
-			toast_s.call("show_message", "+Strange Soul")
+		var soul_id: String = String(enemy.get_meta("boss_soul_id", ""))
+		if soul_id.is_empty():
+			continue
+		var qty: int = int(enemy.get_meta("boss_soul_qty", 1))
+		granted_souls[soul_id] = int(granted_souls.get(soul_id, 0)) + maxi(1, qty)
+	for soul_id in granted_souls.keys():
+		var qty: int = int(granted_souls[soul_id])
+		run_inventory.call("add_item", soul_id, qty)
+		if _loot_toast and _loot_toast.has_method("show_message"):
+			var label: String = soul_id.capitalize().replace("_", " ")
+			var suffix: String = " x%d" % qty if qty > 1 else ""
+			_loot_toast.call("show_message", "+%s%s" % [label, suffix])
 
 
 func _is_dragon_boss_fight() -> bool:
@@ -348,13 +371,7 @@ func _show_game_over() -> void:
 
 
 func _on_player_skill_animation(skill_name: String, target) -> void:
-	_anim_log("signal player_skill_animation(%s) attack_running=%s" % [skill_name, _attack_anim_running])
-	if _attack_anim_running:
-		_pending_skill_name = skill_name
-		_pending_target = target
-		_anim_log("queued at combat scene -> %s" % skill_name)
-		return
-	_run_player_skill_animation(skill_name, target)
+	_enqueue_animation({"kind": "player", "skill_name": skill_name, "target": target})
 
 
 func _run_player_skill_animation(skill_name: String, target) -> void:
@@ -363,7 +380,6 @@ func _run_player_skill_animation(skill_name: String, target) -> void:
 	if _player_animator.has_method("is_dead_locked") and bool(_player_animator.call("is_dead_locked")):
 		return
 	_anim_log("run player skill anim -> %s" % skill_name)
-	_attack_anim_running = true
 	_is_blocking_visual = false
 
 	var target_anchor := _get_enemy_anchor_for_target(target)
@@ -381,20 +397,7 @@ func _run_player_skill_animation(skill_name: String, target) -> void:
 
 	if not _is_blocking_visual:
 		_player_animator.call("play_idle")
-	_attack_anim_running = false
 	_anim_log("skill anim completed -> %s" % skill_name)
-	if _pending_turn_start_clear:
-		_anim_log("processing deferred player_turn_started clear")
-		_pending_turn_start_clear = false
-		_is_blocking_visual = false
-		_player_animator.call("clear_block_hold")
-
-	if not _pending_skill_name.is_empty():
-		var queued_skill := _pending_skill_name
-		var queued_target = _pending_target
-		_pending_skill_name = ""
-		_pending_target = null
-		_on_player_skill_animation(queued_skill, queued_target)
 
 
 func _get_enemy_anchor_for_target(target) -> Node2D:
@@ -461,7 +464,7 @@ func _on_ally_skill_animation(skill_name: String, _ally, target) -> void:
 	var target_anchor := _get_enemy_anchor_for_target(target)
 	if target_anchor == null:
 		return
-	_run_ally_skill_animation(skill_name, _ally_sprite_anchor, target_anchor)
+	_enqueue_animation({"kind": "ally", "skill_name": skill_name, "anchor": _ally_sprite_anchor, "target_anchor": target_anchor})
 
 
 func _run_ally_skill_animation(skill_name: String, anchor: Node2D, target_anchor: Node2D) -> void:
@@ -473,6 +476,7 @@ func _run_ally_skill_animation(skill_name: String, anchor: Node2D, target_anchor
 	await tw_in.finished
 	var tw_out := create_tween()
 	tw_out.tween_property(anchor, "position", home, ally_attack_move_sec * _anim_speed_mult).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	await tw_out.finished
 
 
 func _load_runtime_texture(path: String) -> Texture2D:
@@ -486,7 +490,7 @@ func _on_enemy_skill_animation(skill_name: String, enemy) -> void:
 	var anchor := _get_enemy_anchor_for_target(enemy)
 	if anchor == null:
 		return
-	_run_enemy_skill_animation(skill_name, anchor)
+	_enqueue_animation({"kind": "enemy", "skill_name": skill_name, "anchor": anchor})
 
 
 func _run_enemy_skill_animation(skill_name: String, anchor: Node2D) -> void:
@@ -504,6 +508,41 @@ func _run_enemy_skill_animation(skill_name: String, anchor: Node2D) -> void:
 	await tw_in.finished
 	var tw_out := create_tween()
 	tw_out.tween_property(anchor, "position", home, enemy_attack_move_sec * _anim_speed_mult).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	await tw_out.finished
+
+
+func _enqueue_animation(entry: Dictionary) -> void:
+	_anim_queue.append(entry)
+	if _anim_worker_running:
+		return
+	_anim_worker_running = true
+	_process_animation_queue()
+
+
+func _process_animation_queue() -> void:
+	while not _anim_queue.is_empty():
+		var entry: Dictionary = _anim_queue.pop_front()
+		_attack_anim_running = true
+		match String(entry.get("kind", "")):
+			"player":
+				await _run_player_skill_animation(String(entry.get("skill_name", "")), entry.get("target"))
+			"ally":
+				await _run_ally_skill_animation(
+					String(entry.get("skill_name", "")),
+					entry.get("anchor") as Node2D,
+					entry.get("target_anchor") as Node2D
+				)
+			"enemy":
+				await _run_enemy_skill_animation(String(entry.get("skill_name", "")), entry.get("anchor") as Node2D)
+			_:
+				pass
+		_attack_anim_running = false
+		if _pending_turn_start_clear:
+			_pending_turn_start_clear = false
+			_is_blocking_visual = false
+			if _player_animator:
+				_player_animator.call("clear_block_hold")
+	_anim_worker_running = false
 
 
 func _on_player_block_animation() -> void:
@@ -584,11 +623,20 @@ func _anim_log(msg: String) -> void:
 
 
 func _impact_feedback(strong: bool) -> void:
-	var mag: float = 7.0 if strong else 3.5
-	var offset := Vector2(randf_range(-mag, mag), randf_range(-mag * 0.6, mag * 0.6))
-	stage.position = offset
-	var tw := create_tween()
-	tw.tween_property(stage, "position", Vector2.ZERO, 0.08).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
+	if strong:
+		await get_tree().create_timer(0.025).timeout
+	if _impact_tween and _impact_tween.is_running():
+		_impact_tween.kill()
+	var mag: float = 8.0 if strong else 4.0
+	var steps: int = 5 if strong else 3
+	_impact_tween = create_tween()
+	for i in range(steps):
+		var t: float = float(i) / float(maxi(1, steps - 1))
+		var amp: float = lerpf(mag, 0.0, t)
+		var x: float = sin(t * PI * 6.0) * amp
+		var y: float = cos(t * PI * 5.0) * amp * 0.45
+		_impact_tween.tween_property(stage, "position", Vector2(x, y), 0.018 + t * 0.01)
+	_impact_tween.tween_property(stage, "position", Vector2.ZERO, 0.05).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_OUT)
 
 
 func _post_combat_delay_sec(em: Node) -> float:
@@ -607,7 +655,7 @@ func _template_names(templates: Array) -> PackedStringArray:
 func _apply_run_modifiers_to_player(player: Node, em: Node) -> void:
 	if player == null or player.stats == null:
 		return
-	var run_cfg: Node = get_node_or_null("/root/RunConfig")
+	var run_cfg: Node = _run_cfg
 	if run_cfg == null or not run_cfg.has_method("has_modifier"):
 		return
 	if run_cfg.call("has_modifier", "glass_cannon"):

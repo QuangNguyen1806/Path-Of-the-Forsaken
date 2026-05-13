@@ -92,18 +92,30 @@ func get_coin_multiplier_bonus() -> float:
 func get_run_start_bonuses() -> Dictionary:
 	var out := {
 		"max_hp_flat": 0,
+		"max_hp_mult": 0.0,
 		"power_flat": 0,
 		"camp_heal_bonus": 0.0,
 		"one_time_revive": false,
-		"unlock_rogue": false,
+		"unspent_points_flat": 0,
+		"combat_hooks": {"on_block_stamina": 0},
 	}
+	var steel_tags: int = 0
+	var steel_synergy_bonus: int = 0
 	for boon_id in owned_boons:
 		var effects: Dictionary = BoonRegistry.get_boon(boon_id).get("effects", {})
 		out["max_hp_flat"] += int(effects.get("max_hp_flat", 0))
+		out["max_hp_mult"] += float(effects.get("max_hp_mult", 0.0))
 		out["power_flat"] += int(effects.get("power_flat", 0))
 		out["camp_heal_bonus"] += float(effects.get("camp_heal_bonus", 0.0))
+		out["unspent_points_flat"] += int(effects.get("unspent_points_flat", 0))
+		if String(effects.get("synergy_tag", "")) == "steel":
+			steel_tags += 1
+		steel_synergy_bonus += int(effects.get("steel_synergy_power_flat", 0))
+		var hooks: Dictionary = out.get("combat_hooks", {})
+		hooks["on_block_stamina"] += int(effects.get("on_block_stamina_gain", 0))
+		out["combat_hooks"] = hooks
 		if bool(effects.get("one_time_revive", false)):
 			out["one_time_revive"] = true
-		if bool(effects.get("unlock_rogue", false)):
-			out["unlock_rogue"] = true
+	if steel_tags >= 2 and steel_synergy_bonus > 0:
+		out["power_flat"] += steel_synergy_bonus
 	return out

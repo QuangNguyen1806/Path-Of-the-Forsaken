@@ -15,6 +15,7 @@ signal summon_requested(kind: String)
 signal ally_turn_started(ally)
 signal ally_turn_ended
 signal encounter_info_changed(text: String)
+signal enemy_intents_changed(intents: Array)
 
 const PLAYER_ATTACK_VISUAL_LEAD_SEC := 0.85
 const ENEMY_ATTACK_VISUAL_LEAD_SEC := 0.36
@@ -32,10 +33,14 @@ var encounter_config: Dictionary = {}
 var _hazard_id: String = ""
 var _template_id: String = "default"
 var _wave_triggered: bool = false
+var _run_cfg: Node
+var _enemy_intents: Dictionary = {}
 
 func setup(p, enemy_array: Array, config: Dictionary = {}) -> void:
 	player = p
 	enemies = enemy_array
+	_run_cfg = get_node_or_null("/root/RunConfig")
+	_enemy_intents.clear()
 	encounter_config = config.duplicate(true)
 	_hazard_id = String(encounter_config.get("hazard", ""))
 	_template_id = String(encounter_config.get("template", "default"))
@@ -44,6 +49,7 @@ func setup(p, enemy_array: Array, config: Dictionary = {}) -> void:
 	for e in enemies:
 		e.entity_died.connect(_check_win_condition)
 		e.entity_died.connect(_on_enemy_died_for_stats)
+		e.entity_died.connect(_on_enemy_died_intent_refresh)
 	encounter_info_changed.emit(get_encounter_brief())
 
 
@@ -65,12 +71,13 @@ func get_alive_enemies() -> Array:
 func player_execute_skill(skill, target) -> void:
 	if state != State.AWAITING_PLAYER:
 		return
-	if not skill.can_use(player.get("current_stamina")):
+	var required_stamina: int = _effective_skill_cost(skill)
+	if skill.cooldown_current > 0 or int(player.get("current_stamina")) < required_stamina:
 		log_message.emit("Not enough stamina for %s." % skill.skill_name)
 		return
 
 	state = State.PROCESSING
-	player.spend_stamina(skill.stamina_cost)
+	player.spend_stamina(required_stamina)
 	skill.on_use()
 	if skill.skill_name == "Summon Servant" or skill.skill_name == "Summon Prospective Knight":
 		var kind := "prospective_knight" if skill.skill_name == "Summon Prospective Knight" else "servant"
@@ -112,11 +119,12 @@ func player_execute_skill(skill, target) -> void:
 func ally_execute_skill(skill, target) -> void:
 	if state != State.AWAITING_ALLY or ally == null:
 		return
-	if not skill.can_use(ally.get("current_stamina")):
+	var required_stamina: int = _effective_skill_cost(skill)
+	if skill.cooldown_current > 0 or int(ally.get("current_stamina")) < required_stamina:
 		log_message.emit("%s lacks stamina for %s." % [ally.entity_name, skill.skill_name])
 		return
 	state = State.PROCESSING
-	ally.spend_stamina(skill.stamina_cost)
+	ally.spend_stamina(required_stamina)
 	skill.on_use()
 	action_banner.emit(skill.skill_name)
 	ally_skill_animation.emit(skill.skill_name, ally, target)
@@ -155,6 +163,10 @@ func player_use_block() -> void:
 		return
 	player_blocking = true
 	log_message.emit("You raise your shield! (50% damage reduction this turn)")
+	var on_block_stamina: int = _get_on_block_stamina_gain()
+	if on_block_stamina > 0:
+		player.current_stamina = mini(player.stats.max_stamina, player.current_stamina + on_block_stamina)
+		log_message.emit("Bulwark boon grants +%d stamina." % on_block_stamina)
 	action_banner.emit("Block")
 	player_block_animation.emit()
 	entities_updated.emit()
@@ -202,9 +214,6 @@ func _begin_player_turn() -> void:
 	player_blocking = false
 
 	player.gain_stamina()
-	if String(player.entity_name) == "Feybound" and turn_number <= 3:
-		player.gain_stamina()
-		log_message.emit("Feybound surge: +1 extra stamina.")
 	_apply_hazard_tick()
 	var msgs = player.process_status_effects()
 	for m in msgs: log_message.emit(m)
@@ -215,6 +224,7 @@ func _begin_player_turn() -> void:
 	player.tick_all_cooldowns()
 	entities_updated.emit()
 	log_message.emit("Turn %d — Your move." % turn_number)
+	_plan_enemy_intents()
 	player_turn_started.emit()
 
 func _begin_enemy_turn() -> void:
@@ -232,6 +242,9 @@ func _begin_enemy_turn() -> void:
 			continue
 
 		enemy.gain_stamina()
+		if _has_modifier("enemy_regen"):
+			enemy.heal(2)
+			log_message.emit("%s regains 2 HP." % enemy.entity_name)
 
 		if enemy.is_stunned():
 			log_message.emit("%s is stunned — loses their turn!" % enemy.entity_name)
@@ -249,7 +262,9 @@ func _begin_enemy_turn() -> void:
 
 		enemy.tick_all_cooldowns()
 
-		var skill = enemy.choose_skill()
+		var skill = _consume_enemy_planned_skill(enemy)
+		if skill == null:
+			skill = enemy.choose_skill()
 		if skill == null:
 			log_message.emit("%s skips — no stamina." % enemy.entity_name)
 			continue
@@ -282,6 +297,7 @@ func _begin_enemy_turn() -> void:
 
 		_try_apply_effect(skill, target)
 		entities_updated.emit()
+		_emit_enemy_intents_changed()
 
 		if not player.is_alive():
 			return
@@ -295,12 +311,19 @@ func _begin_enemy_turn() -> void:
 
 func _try_apply_effect(skill, target) -> void:
 	var etype = skill.get("effect_type")
-	if etype == null or etype == 0:
+	if etype == null or int(etype) == int(SkillData.EffectType.NONE):
+		return
+	var effect_map := {
+		int(SkillData.EffectType.BLEED): StatusEffect.Type.BLEED,
+		int(SkillData.EffectType.STUN): StatusEffect.Type.STUN,
+		int(SkillData.EffectType.WEAKEN): StatusEffect.Type.WEAKEN,
+	}
+	if not effect_map.has(int(etype)):
 		return
 	var effect = StatusEffect.new()
 	effect.duration = skill.get("effect_duration")
 	effect.value    = skill.get("effect_value")
-	effect.type     = etype - 1  # BLEED=1→0, STUN=2→1, WEAKEN=3→2
+	effect.type = effect_map[int(etype)]
 	target.apply_status(effect)
 	log_message.emit("%s is now %s!" % [target.entity_name, effect.get_display_name()])
 
@@ -309,6 +332,72 @@ func _pick_enemy_target():
 	if ally != null and ally.is_alive() and randi() % 2 == 0:
 		return ally
 	return player
+
+
+func _has_modifier(mod_id: String) -> bool:
+	return _run_cfg != null and _run_cfg.has_method("has_modifier") and bool(_run_cfg.call("has_modifier", mod_id))
+
+
+func _effective_skill_cost(skill) -> int:
+	var extra: int = 1 if _has_modifier("stamina_tax") else 0
+	return int(skill.stamina_cost) + extra
+
+
+func _get_on_block_stamina_gain() -> int:
+	var meta: Node = get_node_or_null("/root/MetaProgression")
+	if meta == null or not meta.has_method("get_run_start_bonuses"):
+		return 0
+	var boons: Dictionary = meta.get_run_start_bonuses()
+	var hooks: Dictionary = boons.get("combat_hooks", {})
+	return maxi(0, int(hooks.get("on_block_stamina", 0)))
+
+
+func _plan_enemy_intents() -> void:
+	_enemy_intents.clear()
+	for enemy in enemies:
+		if enemy == null or not enemy.is_alive():
+			continue
+		var choices: Array = []
+		for skill in enemy.skills:
+			if skill == null:
+				continue
+			if skill.cooldown_current > 0:
+				continue
+			if int(enemy.get("current_stamina")) < int(skill.stamina_cost):
+				continue
+			choices.append(skill)
+		if choices.is_empty():
+			continue
+		var chosen = choices[randi() % choices.size()]
+		_enemy_intents[enemy] = chosen
+	_emit_enemy_intents_changed()
+
+
+func _consume_enemy_planned_skill(enemy):
+	if enemy == null:
+		return null
+	if not _enemy_intents.has(enemy):
+		return null
+	var planned = _enemy_intents[enemy]
+	_enemy_intents.erase(enemy)
+	return planned
+
+
+func _emit_enemy_intents_changed() -> void:
+	var payload: Array[Dictionary] = []
+	for enemy in _enemy_intents.keys():
+		var skill = _enemy_intents[enemy]
+		if enemy == null or skill == null:
+			continue
+		payload.append(
+			{
+				"enemy": enemy,
+				"skill_name": String(skill.skill_name),
+				"damage_multiplier": float(skill.damage_multiplier),
+				"effect_type": int(skill.effect_type),
+			}
+		)
+	enemy_intents_changed.emit(payload)
 
 
 func _begin_ally_turn() -> void:
@@ -327,6 +416,8 @@ func _begin_ally_turn() -> void:
 func _check_win_condition() -> void:
 	entities_updated.emit()
 	if get_alive_enemies().is_empty():
+		_enemy_intents.clear()
+		_emit_enemy_intents_changed()
 		state = State.WIN
 		log_message.emit("All enemies defeated!")
 		combat_ended.emit(true)
@@ -343,6 +434,8 @@ func _on_player_died() -> void:
 			entities_updated.emit()
 			return
 	state = State.LOSE
+	_enemy_intents.clear()
+	_emit_enemy_intents_changed()
 	if player != null:
 		player.current_hp = 0
 		player.hp_changed.emit(0, player.stats.get_max_hp())
@@ -405,3 +498,7 @@ func _record_player_damage(total_dmg: int) -> void:
 	var run_stats: Node = get_node_or_null("/root/RunStats")
 	if run_stats and run_stats.has_method("record_damage_dealt"):
 		run_stats.call("record_damage_dealt", total_dmg)
+
+
+func _on_enemy_died_intent_refresh() -> void:
+	_plan_enemy_intents()

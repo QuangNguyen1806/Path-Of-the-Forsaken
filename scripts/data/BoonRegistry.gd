@@ -8,7 +8,7 @@ const BOONS: Dictionary = {
 		"category": "Combat",
 		"cost": 50,
 		"description": "Max HP +15 per run start.",
-		"effects": {"max_hp_flat": 15},
+		"effects": {"max_hp_flat": 15, "synergy_tag": "steel"},
 	},
 	"keen_edge": {
 		"id": "keen_edge",
@@ -16,7 +16,7 @@ const BOONS: Dictionary = {
 		"category": "Combat",
 		"cost": 80,
 		"description": "Start each run with +1 STR.",
-		"effects": {"power_flat": 1},
+		"effects": {"power_flat": 1, "synergy_tag": "steel"},
 	},
 	"wanderers_grace": {
 		"id": "wanderers_grace",
@@ -42,13 +42,37 @@ const BOONS: Dictionary = {
 		"description": "Gain 10% more Forsaken Coins.",
 		"effects": {"coin_mult_bonus": 0.10},
 	},
-	"unlock_rogue": {
-		"id": "unlock_rogue",
-		"name": "Unlock: Rogue",
-		"category": "Unlock",
+	"veteran_drills": {
+		"id": "veteran_drills",
+		"name": "Veteran Drills",
+		"category": "Meta",
 		"cost": 200,
-		"description": "Unlock Rogue for class select.",
-		"effects": {"unlock_rogue": true},
+		"description": "Start each run with +1 unspent stat point.",
+		"effects": {"unspent_points_flat": 1},
+	},
+	"ashen_vigor": {
+		"id": "ashen_vigor",
+		"name": "Ashen Vigor",
+		"category": "Combat",
+		"cost": 140,
+		"description": "Increase run-start max HP by 10% after flat bonuses.",
+		"effects": {"max_hp_mult": 0.10},
+	},
+	"shield_instinct": {
+		"id": "shield_instinct",
+		"name": "Shield Instinct",
+		"category": "Survival",
+		"cost": 130,
+		"description": "Gain +1 stamina whenever you Block.",
+		"effects": {"on_block_stamina_gain": 1},
+	},
+	"steel_resonance": {
+		"id": "steel_resonance",
+		"name": "Steel Resonance",
+		"category": "Meta",
+		"cost": 180,
+		"description": "If two Steel-tag boons are owned, gain +1 STR at run start.",
+		"effects": {"steel_synergy_power_flat": 1},
 	},
 }
 

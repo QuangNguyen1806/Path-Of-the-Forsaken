@@ -65,6 +65,7 @@ var combat_ref: Node
 var pending_skill = null
 var enemy_panel_data: Dictionary = {}
 var _ally_panel_data: Dictionary = {}
+var _enemy_intents_by_enemy: Dictionary = {}
 
 var _drawer_open: bool = false
 var _banner_queue: Array[Dictionary] = []
@@ -132,6 +133,8 @@ func init(player, combat) -> void:
 		combat_ref.connect("ally_turn_started", _on_ally_turn)
 	if combat_ref.has_signal("ally_turn_ended"):
 		combat_ref.connect("ally_turn_ended", _on_ally_turn_ended)
+	if combat_ref.has_signal("enemy_intents_changed"):
+		combat_ref.connect("enemy_intents_changed", _on_enemy_intents_changed)
 
 	fight_btn.pressed.connect(_on_fight_pressed)
 	items_btn.pressed.connect(_on_items_pressed)
@@ -359,9 +362,15 @@ func _create_enemy_panel(enemy) -> Dictionary:
 	status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_lbl.add_theme_font_size_override("font_size", 10)
 	inner.add_child(status_lbl)
+	var intent_lbl := Label.new()
+	intent_lbl.text = "Intent: -"
+	intent_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	intent_lbl.add_theme_font_size_override("font_size", 10)
+	intent_lbl.add_theme_color_override("font_color", Color(0.95, 0.86, 0.58))
+	inner.add_child(intent_lbl)
 
 	return {"panel": panel, "name_label": name_lbl, "hp_bar": hp_b, "hp_label": hp_l,
-			"st_bar": st_b, "st_label": st_l, "status_label": status_lbl}
+			"st_bar": st_b, "st_label": st_l, "status_label": status_lbl, "intent_label": intent_lbl}
 
 
 func _refresh_all() -> void:
@@ -423,6 +432,13 @@ func _update_all_enemy_panels() -> void:
 			d.status_label.text = " | ".join(names)
 		else:
 			d.status_label.text = ""
+		var intent_payload: Dictionary = _enemy_intents_by_enemy.get(enemy, {})
+		if intent_payload.is_empty():
+			d.intent_label.text = "Intent: Attack"
+		else:
+			var skill_name: String = String(intent_payload.get("skill_name", "Attack"))
+			var dmg_mult: float = float(intent_payload.get("damage_multiplier", 1.0))
+			d.intent_label.text = "Intent: %s (x%.2f)" % [skill_name, dmg_mult]
 
 
 func _update_ally_panel() -> void:
@@ -1009,6 +1025,16 @@ func _scroll_combat_log_to_end() -> void:
 func _on_encounter_info_changed(text: String) -> void:
 	if _encounter_meta_label:
 		_encounter_meta_label.text = text
+
+
+func _on_enemy_intents_changed(intents: Array) -> void:
+	_enemy_intents_by_enemy.clear()
+	for payload in intents:
+		var row: Dictionary = payload as Dictionary
+		var enemy = row.get("enemy")
+		if enemy != null:
+			_enemy_intents_by_enemy[enemy] = row
+	_update_all_enemy_panels()
 
 
 func _set_action_bar_disabled(val: bool) -> void:

@@ -503,7 +503,8 @@ static func templates_for_route_event(key: String) -> Array:
 					"hp": 58, "dmg": 2, "stamina": 4,
 					"block_chance": 0.06, "block_dr": 0.18,
 					"skills": ["res://resources/skills/strike.tres"],
-					"xp": 24, "gold": 14, "sprite_type": "bandit_captain"
+					"xp": 24, "gold": 14, "sprite_type": "bandit_captain",
+					"boss_soul_id": "bandit_soul"
 				}
 			)
 			out.append(
@@ -531,7 +532,8 @@ static func templates_for_route_event(key: String) -> Array:
 					"hp": 92, "dmg": 6, "stamina": 5,
 					"block_chance": 0.07, "block_dr": 0.18,
 					"skills": ["res://resources/skills/strike.tres", "res://resources/skills/stab.tres"],
-					"xp": 34, "gold": 22, "sprite_type": "haunted_boss_ref"
+					"xp": 34, "gold": 22, "sprite_type": "haunted_boss_ref",
+					"boss_soul_id": "haunted_soul"
 				}
 			)
 		"strange_boss":
@@ -541,7 +543,8 @@ static func templates_for_route_event(key: String) -> Array:
 					"hp": 104, "dmg": 7, "stamina": 5,
 					"block_chance": 0.10, "block_dr": 0.24,
 					"skills": ["res://resources/skills/strike.tres", "res://resources/skills/stab.tres", "res://resources/skills/double_trouble.tres"],
-					"xp": 42, "gold": 26, "sprite_type": "strange_man_ref"
+					"xp": 42, "gold": 26, "sprite_type": "strange_man_ref",
+					"boss_soul_id": "strange_soul"
 				}
 			)
 		"dragon_final_boss":
@@ -556,7 +559,9 @@ static func templates_for_route_event(key: String) -> Array:
 						"res://resources/skills/dragon_tail_slam.tres",
 						"res://resources/skills/dragon_fire_breath.tres",
 					],
-					"xp": 150, "gold": 90, "sprite_type": "dragon"
+					"xp": 150, "gold": 90, "sprite_type": "dragon",
+					"boss_soul_id": "dragon_hide",
+					"boss_soul_qty": 3
 				}
 			)
 		"boss_lite", "hunter":
