@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Path of the Forsaken"
-run/main_scene="res://scenes/combat/CombatScene.tscn"
+run/main_scene="res://scenes/main_menu/MainMenu.tscn"
 config/features=PackedStringArray("4.6", "Forward Plus")
 config/icon="res://icon.svg"
 
@@ -22,6 +22,9 @@ RunInventory="*res://scripts/manager/RunInventory.gd"
 LootToast="*res://scripts/ui/LootToast.gd"
 Enemies="*uid://blbaa1clk7u1k"
 Combat="*uid://bgsnefupgxpyx"
+MetaProgression="*res://scripts/manager/MetaProgression.gd"
+RunConfig="*res://scripts/manager/RunConfig.gd"
+RunStats="*res://scripts/manager/RunStats.gd"
 
 [display]
 

@@ -17,9 +17,9 @@ const SLOT_LABELS := {
 	"leggings": "Legs",
 	"boots": "Boots",
 	"weapon": "Weapon",
-	"charm_1": "Charm 1",
-	"charm_2": "Charm 2",
-	"charm_3": "Charm 3",
+	"charm_1": "Accessory 1",
+	"charm_2": "Accessory 2",
+	"charm_3": "Accessory 3",
 }
 
 const RARITY_COLORS := {
@@ -105,10 +105,14 @@ func _ready() -> void:
 	var healed_amount: int = 0
 	if _em:
 		var hp_now: int = _em.player_hp_carry if _em.player_hp_carry >= 0 else max_hp
-		var heal: int = int(max_hp * CAMP_AUTO_HEAL_PERCENT)
+		var heal_mult: float = _em.get_camp_heal_multiplier() if _em.has_method("get_camp_heal_multiplier") else 1.0
+		var heal: int = int(max_hp * CAMP_AUTO_HEAL_PERCENT * heal_mult)
 		healed_amount = mini(heal, max_hp - hp_now)
 		if healed_amount > 0:
 			_em.player_hp_carry = hp_now + healed_amount
+			var rs: Node = get_node_or_null("/root/RunStats")
+			if rs and rs.has_method("record_healed"):
+				rs.call("record_healed", healed_amount)
 
 	_refresh_all_panels()
 
@@ -218,6 +222,8 @@ func _get_equipment_bonuses() -> Dictionary:
 
 
 func _get_effective_max_hp() -> int:
+	if _em and _em.has_method("get_effective_max_hp_for_run"):
+		return int(_em.get_effective_max_hp_for_run())
 	var base: int = 65
 	var con: int = _em.player_con if _em else 0
 	var bonuses := _get_equipment_bonuses()
@@ -522,7 +528,7 @@ func _slot_name_from_item(item: ItemData) -> String:
 		ItemData.EquipSlot.WEAPON:
 			return "Weapon"
 		ItemData.EquipSlot.CHARM:
-			return "Charm"
+			return "Accessory"
 		_:
 			return "Material"
 
@@ -632,10 +638,14 @@ func _on_rest_pressed() -> void:
 	if _em:
 		var max_hp := _get_effective_max_hp()
 		var hp_now: int = _em.player_hp_carry
-		var heal: int = int(max_hp * REST_HEAL_PERCENT)
+		var heal_mult: float = _em.get_camp_heal_multiplier() if _em.has_method("get_camp_heal_multiplier") else 1.0
+		var heal: int = int(max_hp * REST_HEAL_PERCENT * heal_mult)
 		var actual: int = mini(heal, max_hp - hp_now)
 		if actual > 0:
 			_em.player_hp_carry = hp_now + actual
+			var rs: Node = get_node_or_null("/root/RunStats")
+			if rs and rs.has_method("record_healed"):
+				rs.call("record_healed", actual)
 			_refresh_labels()
 			heal_popup.text = "+%d HP" % actual
 			heal_popup.modulate.a = 1.0

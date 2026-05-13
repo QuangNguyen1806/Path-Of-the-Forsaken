@@ -8,6 +8,7 @@ const BG_TEXTURE_PATHS: PackedStringArray = [
 	"res://resources/assets/background/bg_combat_2.png",
 	"res://resources/assets/background/bg_combat_3.png",
 ]
+const DEATH_SCENE_PATH := "res://scenes/death/DeathScreen.tscn"
 
 @onready var combat_manager: Node = $CombatManager
 @onready var stage: Node2D = $Stage
@@ -70,6 +71,10 @@ func _ready() -> void:
 	player_stats.max_stamina = 6
 	player_stats.block_chance = 0.05
 	player_stats.block_damage_reduction = 0.50
+	var meta: Node = get_node_or_null("/root/MetaProgression")
+	if meta and meta.has_method("get_run_start_bonuses"):
+		var boons: Dictionary = meta.get_run_start_bonuses()
+		player_stats.max_hp += int(boons.get("max_hp_flat", 0))
 	player_node.stats = player_stats
 
 	if em:
@@ -83,6 +88,7 @@ func _ready() -> void:
 		player_node.call("setup")
 
 	_apply_equipment_bonuses_to_player(player_node, run_inventory)
+	_apply_run_modifiers_to_player(player_node, em)
 
 	var knight_anim_script: Script = load("res://scripts/ui/KnightAnimator.gd") as Script
 	if knight_anim_script:
@@ -117,6 +123,10 @@ func _ready() -> void:
 		if em and not pending_mod.is_empty():
 			em.set("current_battle_mod", "")
 	templates = _encounter_config.get("team", [])
+	var run_cfg: Node = get_node_or_null("/root/RunConfig")
+	if run_cfg and run_cfg.has_method("has_modifier"):
+		if run_cfg.call("has_modifier", "elite_surge") and not templates.is_empty():
+			templates.append((templates[0] as Dictionary).duplicate(true))
 	if templates.is_empty():
 		templates = EnemyPool.pick_team_for_encounter(encounter_index)
 		_encounter_config = {"team": templates, "template": "default", "hazard": ""}
@@ -136,7 +146,10 @@ func _ready() -> void:
 		var template: Dictionary = templates[i]
 		var enemy: Node = EnemyScript.new()
 		var stats := CharacterStats.new()
-		stats.max_hp = template["hp"]
+		var enemy_hp: int = int(template["hp"])
+		if run_cfg and run_cfg.has_method("has_modifier") and run_cfg.call("has_modifier", "softened_enemies"):
+			enemy_hp = maxi(1, int(round(float(enemy_hp) * 0.75)))
+		stats.max_hp = enemy_hp
 		stats.base_damage = template["dmg"]
 		stats.max_stamina = template["stamina"]
 		stats.block_chance = template["block_chance"]
@@ -262,7 +275,14 @@ func _on_combat_ended(player_won: bool) -> void:
 		if em:
 			for enemy in enemies_node.get_children():
 				player_node.gold += enemy.gold_reward
+				var run_stats: Node = get_node_or_null("/root/RunStats")
+				if run_stats and run_stats.has_method("record_gold_gain"):
+					run_stats.call("record_gold_gain", int(enemy.gold_reward))
 				em.add_xp(enemy.xp_reward)
+			var run_cfg_local: Node = get_node_or_null("/root/RunConfig")
+			if run_cfg_local and run_cfg_local.has_method("has_modifier") and run_cfg_local.call("has_modifier", "cursed_loot"):
+				player_node.current_hp = maxi(1, player_node.current_hp - 2)
+				player_node.hp_changed.emit(player_node.current_hp, player_node.stats.get_max_hp())
 			player_node.level = em.player_level
 			player_node.set("xp", em.player_xp)
 			em.save_player_state(player_node)
@@ -301,60 +321,8 @@ func _grant_boss_soul_drop(run_inventory: Node) -> void:
 func _show_game_over() -> void:
 	combat_manager.set_process(false)
 	combat_manager.set_process_input(false)
-
-	var canvas := CanvasLayer.new()
-	canvas.layer = 10
-	add_child(canvas)
-
-	var overlay := ColorRect.new()
-	overlay.color = Color(0, 0, 0, 0.78)
-	overlay.set_anchors_preset(Control.PRESET_FULL_RECT)
-	overlay.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	overlay.grow_vertical = Control.GROW_DIRECTION_BOTH
-	canvas.add_child(overlay)
-
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.grow_horizontal = Control.GROW_DIRECTION_BOTH
-	center.grow_vertical = Control.GROW_DIRECTION_BOTH
-	overlay.add_child(center)
-
-	var vbox := VBoxContainer.new()
-	vbox.custom_minimum_size = Vector2(420, 240)
-	vbox.alignment = BoxContainer.ALIGNMENT_CENTER
-	center.add_child(vbox)
-
-	var title := Label.new()
-	title.text = "YOU DIED"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 56)
-	title.add_theme_color_override("font_color", Color(0.85, 0.12, 0.10))
-	vbox.add_child(title)
-
-	var sub := Label.new()
-	sub.text = "The Forsaken Road claims another soul."
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.add_theme_font_size_override("font_size", 18)
-	sub.add_theme_color_override("font_color", Color(0.75, 0.68, 0.55))
-	vbox.add_child(sub)
-
-	var spacer := Control.new()
-	spacer.custom_minimum_size = Vector2(0, 30)
-	vbox.add_child(spacer)
-
-	var btn := Button.new()
-	btn.text = "Begin Again"
-	btn.custom_minimum_size = Vector2(200, 50)
-	btn.add_theme_font_size_override("font_size", 22)
-	vbox.add_child(btn)
-	btn.pressed.connect(_on_restart_pressed)
-
-
-func _on_restart_pressed() -> void:
-	var em: Node = get_node_or_null("/root/EncounterManager")
-	if em:
-		em.start_run()
+	if ResourceLoader.exists(DEATH_SCENE_PATH):
+		get_tree().change_scene_to_file(DEATH_SCENE_PATH)
 	else:
 		get_tree().reload_current_scene()
 
@@ -608,3 +576,19 @@ func _template_names(templates: Array) -> PackedStringArray:
 	for t in templates:
 		a.append(String((t as Dictionary).get("name", "?")))
 	return a
+
+
+func _apply_run_modifiers_to_player(player: Node, em: Node) -> void:
+	if player == null or player.stats == null:
+		return
+	var run_cfg: Node = get_node_or_null("/root/RunConfig")
+	if run_cfg == null or not run_cfg.has_method("has_modifier"):
+		return
+	if run_cfg.call("has_modifier", "glass_cannon"):
+		var current_max: int = player.stats.get_max_hp()
+		var new_max: int = maxi(1, int(round(float(current_max) * 0.5)))
+		player.stats.max_hp = maxi(1, new_max - (player.stats.con * 5))
+		player.current_hp = mini(player.current_hp, player.stats.get_max_hp())
+		player.hp_changed.emit(player.current_hp, player.stats.get_max_hp())
+		if em:
+			em.player_hp_carry = player.current_hp

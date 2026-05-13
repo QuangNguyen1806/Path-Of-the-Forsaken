@@ -43,6 +43,7 @@ func setup(p, enemy_array: Array, config: Dictionary = {}) -> void:
 	player.entity_died.connect(_on_player_died)
 	for e in enemies:
 		e.entity_died.connect(_check_win_condition)
+		e.entity_died.connect(_on_enemy_died_for_stats)
 	encounter_info_changed.emit(get_encounter_brief())
 
 
@@ -96,6 +97,7 @@ func player_execute_skill(skill, target) -> void:
 	log_message.emit(
 		"You attacked %s with %s for %d damage." % [target.entity_name, skill.skill_name, total_dmg]
 	)
+	_record_player_damage(total_dmg)
 	action_banner.emit(skill.skill_name)
 	player_skill_animation.emit(skill.skill_name, target)
 	await get_tree().create_timer(PLAYER_ATTACK_VISUAL_LEAD_SEC).timeout
@@ -132,6 +134,7 @@ func ally_execute_skill(skill, target) -> void:
 		var ally_thorn: int = ally.take_damage(1)
 		log_message.emit("%s is nicked by thorns for %d." % [ally.entity_name, ally_thorn])
 	log_message.emit("%s used %s on %s for %d damage." % [ally.entity_name, skill.skill_name, target.entity_name, total_dmg])
+	_record_player_damage(total_dmg)
 	entities_updated.emit()
 	if state == State.WIN or state == State.LOSE:
 		return
@@ -169,7 +172,12 @@ func player_use_consumable_item(item: ItemData, run_inventory: Node) -> bool:
 	var amt: int = item.heal_flat + int(round(float(max_hp) * item.heal_percent_of_max))
 	if amt <= 0:
 		amt = 1
+	var pre_hp: int = player.current_hp
 	player.heal(amt)
+	var healed_now: int = maxi(0, player.current_hp - pre_hp)
+	var run_stats: Node = get_node_or_null("/root/RunStats")
+	if run_stats and run_stats.has_method("record_healed"):
+		run_stats.call("record_healed", healed_now)
 	EventDebug.log(
 		"CombatItem",
 		"used consumable",
@@ -324,6 +332,16 @@ func _check_win_condition() -> void:
 		combat_ended.emit(true)
 
 func _on_player_died() -> void:
+	var meta: Node = get_node_or_null("/root/MetaProgression")
+	var run_stats: Node = get_node_or_null("/root/RunStats")
+	if player != null and meta and meta.has_method("get_run_start_bonuses") and run_stats and run_stats.has_method("can_consume_revive"):
+		var boons: Dictionary = meta.get_run_start_bonuses()
+		if bool(boons.get("one_time_revive", false)) and bool(run_stats.call("can_consume_revive")):
+			player.current_hp = 1
+			player.hp_changed.emit(1, player.stats.get_max_hp())
+			log_message.emit("Survivor's Blood revives you at 1 HP!")
+			entities_updated.emit()
+			return
 	state = State.LOSE
 	if player != null:
 		player.current_hp = 0
@@ -349,7 +367,12 @@ func _apply_hazard_tick() -> void:
 		log_message.emit("Flames scorch %s for %d damage." % [target.entity_name, dealt])
 	elif _hazard_id == "spring_blessing":
 		var heal_amt: int = 2
+		var pre_hp: int = player.current_hp
 		player.heal(heal_amt)
+		var actual_heal: int = maxi(0, player.current_hp - pre_hp)
+		var run_stats: Node = get_node_or_null("/root/RunStats")
+		if run_stats and run_stats.has_method("record_healed"):
+			run_stats.call("record_healed", actual_heal)
 		log_message.emit("Spring blessing restores %d HP." % heal_amt)
 
 
@@ -368,3 +391,17 @@ func get_encounter_brief() -> String:
 	if bits.is_empty():
 		return "Template: Standard"
 	return " | ".join(bits)
+
+
+func _on_enemy_died_for_stats() -> void:
+	var run_stats: Node = get_node_or_null("/root/RunStats")
+	if run_stats and run_stats.has_method("record_enemy_kill"):
+		run_stats.call("record_enemy_kill")
+
+
+func _record_player_damage(total_dmg: int) -> void:
+	if total_dmg <= 0:
+		return
+	var run_stats: Node = get_node_or_null("/root/RunStats")
+	if run_stats and run_stats.has_method("record_damage_dealt"):
+		run_stats.call("record_damage_dealt", total_dmg)

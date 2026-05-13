@@ -18,9 +18,9 @@ const SLOT_LABELS := {
 	"leggings": "Legs",
 	"boots": "Boots",
 	"weapon": "Weapon",
-	"charm_1": "Charm 1",
-	"charm_2": "Charm 2",
-	"charm_3": "Charm 3",
+	"charm_1": "Accessory 1",
+	"charm_2": "Accessory 2",
+	"charm_3": "Accessory 3",
 }
 
 const RARITY_COLORS := {
@@ -325,6 +325,8 @@ func _get_equipment_bonuses() -> Dictionary:
 
 
 func _get_effective_max_hp() -> int:
+	if _em and _em.has_method("get_effective_max_hp_for_run"):
+		return int(_em.get_effective_max_hp_for_run())
 	var base: int = 65
 	var con: int = _em.player_con if _em else 0
 	var bonuses := _get_equipment_bonuses()
@@ -633,7 +635,7 @@ func _slot_name_from_item(item: ItemData) -> String:
 		ItemData.EquipSlot.WEAPON:
 			return "Weapon"
 		ItemData.EquipSlot.CHARM:
-			return "Charm"
+			return "Accessory"
 		_:
 			return "Material"
 

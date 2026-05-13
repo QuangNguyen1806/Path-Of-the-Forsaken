@@ -62,13 +62,14 @@ var pending_shop_bg_path: String = "res://resources/assets/background/bg_shop.pn
 const COMBAT_SCENE_PATH : String = "res://scenes/combat/CombatScene.tscn"
 const CAMP_SCENE_PATH   : String = "res://scenes/camp/CampScene.tscn"
 const VICTORY_SCENE_PATH: String = "res://scenes/victory/VictoryScene.tscn"
+const MAIN_MENU_SCENE_PATH: String = "res://scenes/main_menu/MainMenu.tscn"
 
 func _ready() -> void:
 	print("[EncounterManager] Autoload _ready() — node is live at /root/EncounterManager")
 	print("[EncounterManager] COMBAT_SCENE_PATH = ", COMBAT_SCENE_PATH, " → exists=", ResourceLoader.exists(COMBAT_SCENE_PATH))
 	print("[EncounterManager] CAMP_SCENE_PATH   = ", CAMP_SCENE_PATH,   " → exists=", ResourceLoader.exists(CAMP_SCENE_PATH))
 	print("[EncounterManager] VICTORY_SCENE_PATH = ", VICTORY_SCENE_PATH, " → exists=", ResourceLoader.exists(VICTORY_SCENE_PATH))
-	print("[EncounterManager] NOTE: VICTORY_SCENE_PATH currently points to CombatScene — this is intentional until a victory scene exists")
+	print("[EncounterManager] MAIN_MENU_SCENE_PATH = ", MAIN_MENU_SCENE_PATH, " → exists=", ResourceLoader.exists(MAIN_MENU_SCENE_PATH))
 
 func start_run() -> void:
 	print("[EncounterManager] start_run() called — resetting all run state")
@@ -92,9 +93,35 @@ func start_run() -> void:
 	current_battle_mod = ""
 	event_combat_config.clear()
 	_clear_route_and_event_state()
+
+	var run_config: Node = get_node_or_null("/root/RunConfig")
+	if run_config:
+		if run_config.has_method("set_selected_class") and String(run_config.get("selected_class")).is_empty():
+			run_config.call("set_selected_class", "Knight")
+		player_class = String(run_config.get("selected_class"))
+		if player_class.is_empty():
+			player_class = "Knight"
+	else:
+		player_class = "Knight"
+
+	var run_stats: Node = get_node_or_null("/root/RunStats")
+	if run_stats and run_stats.has_method("reset_for_new_run"):
+		run_stats.call("reset_for_new_run")
+		run_stats.call("update_progress", current_act, current_encounter + 1)
+
 	var run_inventory: Node = get_node_or_null("/root/RunInventory")
 	if run_inventory:
 		run_inventory.call("clear_for_new_run")
+
+	var meta: Node = get_node_or_null("/root/MetaProgression")
+	if meta and meta.has_method("get_run_start_bonuses"):
+		var boons: Dictionary = meta.get_run_start_bonuses()
+		player_power += int(boons.get("power_flat", 0))
+		player_hp_carry = -1
+
+	if run_config and run_config.has_method("has_modifier"):
+		if run_config.call("has_modifier", "extra_gold"):
+			player_gold += 40
 	print("[EncounterManager] Run state reset complete → going to combat")
 	_go_to_combat()
 
@@ -115,8 +142,15 @@ func next_encounter_or_camp() -> void:
 		print("[EncounterManager] All encounters done → going to VICTORY")
 		_go_to_victory()
 	else:
-		print("[EncounterManager] More encounters remain → going to CAMP")
-		_go_to_camp()
+		var run_stats: Node = get_node_or_null("/root/RunStats")
+		if run_stats and run_stats.has_method("update_progress"):
+			run_stats.call("update_progress", current_act, current_encounter + 1)
+		if should_skip_camp():
+			print("[EncounterManager] Ironclad active → skipping camp, going to route")
+			_go_to_route()
+		else:
+			print("[EncounterManager] More encounters remain → going to CAMP")
+			_go_to_camp()
 
 func continue_after_camp() -> void:
 	print("[EncounterManager] continue_after_camp() → route pick")
@@ -334,6 +368,10 @@ func begin_event_shop(
 	shop_title: String = "Shop",
 	shop_bg_path: String = "res://resources/assets/background/bg_shop.png"
 ) -> void:
+	if is_shop_disabled():
+		EventDebug.log("Shop", "begin_event_shop blocked by no_shop modifier → combat")
+		finish_event_to_combat(post_combat_fight_key)
+		return
 	pending_shop_listings = shop_listings as Array[Dictionary]
 	pending_shop_fight_key = post_combat_fight_key
 	pending_shop_title = shop_title
@@ -380,7 +418,36 @@ func get_effective_max_hp_for_run() -> int:
 		var b: Dictionary = ri.get_total_bonuses()
 		base += (con + int(b.get("con_bonus", 0))) * 5
 		base += int(b.get("max_hp_bonus", 0))
+	var meta: Node = get_node_or_null("/root/MetaProgression")
+	if meta and meta.has_method("get_run_start_bonuses"):
+		var boons: Dictionary = meta.get_run_start_bonuses()
+		base += int(boons.get("max_hp_flat", 0))
+	var run_cfg: Node = get_node_or_null("/root/RunConfig")
+	if run_cfg and run_cfg.has_method("has_modifier") and run_cfg.call("has_modifier", "glass_cannon"):
+		base = maxi(1, int(round(float(base) * 0.5)))
 	return base
+
+
+func get_camp_heal_multiplier() -> float:
+	var mult: float = 1.0
+	var run_cfg: Node = get_node_or_null("/root/RunConfig")
+	if run_cfg and run_cfg.has_method("has_modifier") and run_cfg.call("has_modifier", "extended_rest"):
+		mult *= 2.0
+	var meta: Node = get_node_or_null("/root/MetaProgression")
+	if meta and meta.has_method("get_run_start_bonuses"):
+		var boons: Dictionary = meta.get_run_start_bonuses()
+		mult *= 1.0 + float(boons.get("camp_heal_bonus", 0.0))
+	return mult
+
+
+func should_skip_camp() -> bool:
+	var run_cfg: Node = get_node_or_null("/root/RunConfig")
+	return run_cfg and run_cfg.has_method("has_modifier") and run_cfg.call("has_modifier", "ironclad")
+
+
+func is_shop_disabled() -> bool:
+	var run_cfg: Node = get_node_or_null("/root/RunConfig")
+	return run_cfg and run_cfg.has_method("has_modifier") and run_cfg.call("has_modifier", "no_shop")
 
 
 ## Set optional combat override for `fight_key` (EnemyPool) then load combat.

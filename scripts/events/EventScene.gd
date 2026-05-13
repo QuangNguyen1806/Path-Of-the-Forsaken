@@ -280,6 +280,10 @@ func _on_choice(choice: Dictionary) -> void:
 			EventDebug.log("EventScene", "outcome: combat (finish_event_to_combat)", {"fight_key": fk})
 			_em.finish_event_to_combat(fk)
 		"shop":
+			if _em.has_method("is_shop_disabled") and _em.is_shop_disabled():
+				_show_banner("No Shop modifier is active.")
+				_em.finish_event_to_combat(String(choice.get("post_shop_fight", "forest_default")))
+				return
 			var pre: String = String(choice.get("shop_preset", "mixed"))
 			var listings: Array = EventLibrary.shop_listing_for_preset(pre)
 			var post: String = String(choice.get("post_shop_fight", ""))
@@ -295,12 +299,20 @@ func _on_choice(choice: Dictionary) -> void:
 			_grant_chest_loot(choice)
 		"full_heal":
 			var mhp0: int = _em.get_effective_max_hp_for_run()
+			var pre_hp_full: int = int(_em.player_hp_carry) if int(_em.player_hp_carry) >= 0 else mhp0
 			_em.player_hp_carry = mhp0
+			var rs0: Node = get_node_or_null("/root/RunStats")
+			if rs0 and rs0.has_method("record_healed"):
+				rs0.call("record_healed", maxi(0, mhp0 - pre_hp_full))
 			EventDebug.log("EventScene", "outcome: full_heal", {"set_hp_carry_to": mhp0, "then_combat": choice.get("then_combat", "")})
 			_then_combat(choice)
 		"matrix_blue":
 			var mhp_blue: int = _em.get_effective_max_hp_for_run()
+			var pre_hp_blue: int = int(_em.player_hp_carry) if int(_em.player_hp_carry) >= 0 else mhp_blue
 			_em.player_hp_carry = mhp_blue
+			var rs1: Node = get_node_or_null("/root/RunStats")
+			if rs1 and rs1.has_method("record_healed"):
+				rs1.call("record_healed", maxi(0, mhp_blue - pre_hp_blue))
 			_em.unspent_points += 1
 			_show_banner("You feel particularly refreshed.")
 			_show_loot_toast("Full heal, +1 stat point")
@@ -325,6 +337,10 @@ func _on_choice(choice: Dictionary) -> void:
 			var h: int = int(_em.player_hp_carry) if int(_em.player_hp_carry) >= 0 else mhp1
 			var add: int = int(choice.get("amount", 0))
 			_em.player_hp_carry = clampi(h + add, 1, mhp1)
+			if add > 0:
+				var rs2: Node = get_node_or_null("/root/RunStats")
+				if rs2 and rs2.has_method("record_healed"):
+					rs2.call("record_healed", add)
 			var sign_text := "+%d HP (carry)" % add if add >= 0 else "%d HP (carry)" % add
 			_show_banner(sign_text)
 			EventDebug.log("EventScene", "outcome: heal_carry", {"add": add, "new_carry": int(_em.player_hp_carry), "max": mhp1})
@@ -356,6 +372,9 @@ func _on_choice(choice: Dictionary) -> void:
 		"gold_gain":
 			var ga: int = int(choice.get("amount", 0))
 			_em.player_gold += ga
+			var rs3: Node = get_node_or_null("/root/RunStats")
+			if rs3 and rs3.has_method("record_gold_gain"):
+				rs3.call("record_gold_gain", ga)
 			_show_banner("+%d gold" % ga)
 			EventDebug.log("EventScene", "outcome: gold_gain", {"amount": ga, "gold_now": _em.player_gold, "then_combat": choice.get("then_combat", "")})
 			_then_combat(choice)
@@ -420,6 +439,9 @@ func _grant_chest_loot(choice: Dictionary) -> void:
 	var ri: Node = get_node_or_null("/root/RunInventory")
 	var gold_gain: int = randi_range(12, 28)
 	_em.player_gold += gold_gain
+	var rs: Node = get_node_or_null("/root/RunStats")
+	if rs and rs.has_method("record_gold_gain"):
+		rs.call("record_gold_gain", gold_gain)
 	var possible: Array[Dictionary] = [
 		{"item_id": "iron_fragment", "qty": 2},
 		{"item_id": "slime_gel", "qty": 2},

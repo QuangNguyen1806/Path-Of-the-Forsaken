@@ -1,6 +1,8 @@
 extends Node
 
 const THEME_PATH := "res://resources/ui/game_theme.tres"
+const MAIN_MENU_SCENE_PATH := "res://scenes/main_menu/MainMenu.tscn"
+const PRE_RUN_SCENE_PATH := "res://scenes/main_menu/PreRunSetup.tscn"
 
 
 func _ready() -> void:
@@ -49,7 +51,15 @@ func _ready() -> void:
 	v.add_child(title)
 
 	var body := Label.new()
-	body.text = "The Forsaken Lord falls. The road is quiet at last.\n\nFor now, your run is complete."
+	var run_stats: Node = get_node_or_null("/root/RunStats")
+	var coins_earned: int = run_stats.finalize_coin_payout(true) if run_stats and run_stats.has_method("finalize_coin_payout") else 0
+	var recap: Dictionary = run_stats.get_recap_dict() if run_stats and run_stats.has_method("get_recap_dict") else {}
+	body.text = "The Forsaken Lord falls. The road is quiet at last.\n\nDamage dealt: %d\nEnemies defeated: %d\nForsaken Coins earned: %d"
+	body.text = body.text % [
+		int(recap.get("total_damage_dealt", 0)),
+		int(recap.get("enemies_killed", 0)),
+		coins_earned
+	]
 	body.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	body.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_theme_font_size_override("font_size", 18)
@@ -57,13 +67,30 @@ func _ready() -> void:
 	v.add_child(body)
 
 	var restart := Button.new()
-	restart.text = "Begin again"
+	restart.text = "Try Again"
 	restart.custom_minimum_size = Vector2(0, 46)
 	restart.pressed.connect(_on_restart_pressed)
 	v.add_child(restart)
 
+	var main_menu := Button.new()
+	main_menu.text = "Main Menu"
+	main_menu.custom_minimum_size = Vector2(0, 46)
+	main_menu.pressed.connect(_on_main_menu_pressed)
+	v.add_child(main_menu)
+
 
 func _on_restart_pressed() -> void:
+	var run_cfg: Node = get_node_or_null("/root/RunConfig")
+	if run_cfg and run_cfg.has_method("reset_for_new_run"):
+		run_cfg.call("reset_for_new_run")
+	if ResourceLoader.exists(PRE_RUN_SCENE_PATH):
+		get_tree().change_scene_to_file(PRE_RUN_SCENE_PATH)
+		return
 	var em: Node = get_node_or_null("/root/EncounterManager")
 	if em and em.has_method("start_run"):
 		em.call("start_run")
+
+
+func _on_main_menu_pressed() -> void:
+	if ResourceLoader.exists(MAIN_MENU_SCENE_PATH):
+		get_tree().change_scene_to_file(MAIN_MENU_SCENE_PATH)
