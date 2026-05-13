@@ -397,6 +397,7 @@ func _on_equip_slot_pressed(slot_key: String) -> void:
 	var item_id: String = String(slots.get(slot_key, ""))
 	if item_id.is_empty():
 		return
+	_play_sfx("ui_use_item", -5.0)
 	_ri.call("unequip", slot_key)
 	_selected_item_id = item_id
 	_selected_shop_item_id = ""
@@ -476,6 +477,7 @@ func _build_shop_row(item_id: String, display_name: String, price: int) -> Contr
 
 
 func _on_inspect_shop(item_id: String, price: int) -> void:
+	_play_sfx("ui_hover", -8.0)
 	_selected_shop_item_id = item_id
 	_selected_shop_price = price
 	_selected_item_id = ""
@@ -484,8 +486,10 @@ func _on_inspect_shop(item_id: String, price: int) -> void:
 
 func _on_buy(item_id: String, price: int, _iname: String) -> void:
 	if int(_em.player_gold) < price:
+		_play_sfx("ui_decline", -4.0)
 		return
 	if _ri and _ri.call("add_item", item_id, 1):
+		_play_sfx("ui_buy_sell", -3.0)
 		_em.player_gold -= price
 		_selected_shop_item_id = item_id
 		_selected_shop_price = price
@@ -564,6 +568,7 @@ func _build_inv_row(item_id: String, name: String, qty: int, rarity: int, can_eq
 
 
 func _on_inspect_inventory(item_id: String) -> void:
+	_play_sfx("ui_hover", -8.0)
 	_selected_item_id = item_id
 	_selected_shop_item_id = ""
 	_refresh_inspect_panel()
@@ -641,5 +646,12 @@ func _slot_name_from_item(item: ItemData) -> String:
 
 
 func _on_leave_pressed() -> void:
+	_play_sfx("ui_confirm", -3.0)
 	EventDebug.log("ShopScene", "Leave shop → finish_shop_and_go_to_combat")
 	_em.call("finish_shop_and_go_to_combat")
+
+
+func _play_sfx(key: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx and sfx.has_method("play_sfx"):
+		sfx.call("play_sfx", key, volume_db, pitch)

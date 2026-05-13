@@ -5,7 +5,7 @@ const HOLD_SEC := 2.6
 const FADE_SEC := 0.42
 
 var _panel: PanelContainer
-var _label: Label
+var _label: RichTextLabel
 var _fade_tween: Tween
 var _panel_style: StyleBoxFlat
 
@@ -40,11 +40,14 @@ func _ready() -> void:
 	margin.add_theme_constant_override("margin_bottom", 8)
 	_panel.add_child(margin)
 
-	_label = Label.new()
+	_label = RichTextLabel.new()
 	_label.custom_minimum_size = Vector2(320, 0)
 	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_label.add_theme_color_override("font_color", Color(0.62, 0.96, 0.74, 1.0))
-	_label.add_theme_font_size_override("font_size", 15)
+	_label.fit_content = true
+	_label.bbcode_enabled = true
+	_label.scroll_active = false
+	_label.add_theme_color_override("default_color", Color(0.62, 0.96, 0.74, 1.0))
+	_label.add_theme_font_size_override("normal_font_size", 15)
 	margin.add_child(_label)
 
 	var ri: Node = get_node_or_null("/root/RunInventory")
@@ -76,10 +79,44 @@ func show_message(
 		return
 	_panel_style.bg_color = bg_color
 	_panel_style.border_color = border_color
-	_label.add_theme_color_override("font_color", font_color)
+	_label.clear()
+	_label.bbcode_enabled = false
+	_label.add_theme_color_override("default_color", font_color)
 	_label.text = String(summary)
 	_panel.visible = true
 	_panel.modulate = Color(1, 1, 1, 1)
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx and sfx.has_method("play_sfx"):
+		var is_negative: bool = font_color.r > 0.85 and font_color.g < 0.55
+		sfx.call("play_sfx", "ui_decline" if is_negative else "ui_buy_sell", -6.0)
+	if _fade_tween != null:
+		_fade_tween.kill()
+	_fade_tween = create_tween()
+	_fade_tween.tween_interval(HOLD_SEC)
+	_fade_tween.tween_property(_panel, "modulate:a", 0.0, FADE_SEC)
+	_fade_tween.tween_callback(func(): _panel.visible = false)
+
+
+func show_mixed_message(gains: Array[String], losses: Array[String]) -> void:
+	if gains.is_empty() and losses.is_empty():
+		return
+	_panel_style.bg_color = Color(0.95, 0.95, 0.95, 0.95)
+	_panel_style.border_color = Color(0.82, 0.82, 0.82, 0.95)
+	_label.clear()
+	_label.bbcode_enabled = true
+	var g_color := "#2a9d55"
+	var l_color := "#d14a43"
+	var parts: PackedStringArray = []
+	if not gains.is_empty():
+		parts.append("[color=%s]%s[/color]" % [g_color, ", ".join(gains)])
+	if not losses.is_empty():
+		parts.append("[color=%s]%s[/color]" % [l_color, ", ".join(losses)])
+	_label.text = "  |  ".join(parts)
+	_panel.visible = true
+	_panel.modulate = Color(1, 1, 1, 1)
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx and sfx.has_method("play_sfx"):
+		sfx.call("play_sfx", "ui_use_item", -6.0)
 	if _fade_tween != null:
 		_fade_tween.kill()
 	_fade_tween = create_tween()

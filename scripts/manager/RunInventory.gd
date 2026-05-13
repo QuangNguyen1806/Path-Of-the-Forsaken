@@ -225,7 +225,7 @@ func get_materials_view() -> Array[Dictionary]:
 
 
 ## Accepts untyped Array so callers using Object.call() (Variant) still match.
-func apply_loot(drops: Array) -> String:
+func apply_loot(drops: Array, emit_signal: bool = true) -> String:
 	var parts: PackedStringArray = []
 	for entry in drops:
 		if not entry is Dictionary:
@@ -243,7 +243,7 @@ func apply_loot(drops: Array) -> String:
 		else:
 			parts.append("+%s" % name)
 	_last_loot_summary = ", ".join(parts)
-	if not _last_loot_summary.is_empty():
+	if emit_signal and not _last_loot_summary.is_empty():
 		loot_received.emit(_last_loot_summary)
 	return _last_loot_summary
 

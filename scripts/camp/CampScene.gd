@@ -5,6 +5,16 @@ const DEBUG_SCENES := false
 const CAMP_AUTO_HEAL_PERCENT := 0.15
 const REST_HEAL_PERCENT := 0.15
 const COMBAT_MAX_ENERGY := 6
+const SCAVENGE_MAX_TYPES := 3
+const SCAVENGE_MAX_QTY_PER_LOOT := 3
+const SCAVENGE_MATERIAL_TABLE: Array[Dictionary] = [
+	{"item_id": "iron_fragment", "weight": 24, "min_qty": 1, "max_qty": 2},
+	{"item_id": "slime_gel", "weight": 22, "min_qty": 1, "max_qty": 2},
+	{"item_id": "bandit_cloth", "weight": 18, "min_qty": 1, "max_qty": 2},
+	{"item_id": "goblin_leather", "weight": 16, "min_qty": 1, "max_qty": 2},
+	{"item_id": "rat_hide", "weight": 16, "min_qty": 1, "max_qty": 3},
+	{"item_id": "pyrrhite_shard", "weight": 4, "min_qty": 1, "max_qty": 1},
+]
 
 const SLOT_ORDER: PackedStringArray = [
 	"helmet", "chestpiece", "leggings", "boots",
@@ -72,11 +82,11 @@ const RARITY_COLORS := {
 
 var _em: Node
 var _run_inventory: Node
-var _rested: bool = false
 var _knight_anchor: Node2D
 var _selected_item_id: String = ""
 var _rumor_label: Label
-var _fast_mode_toggle: CheckBox
+var _night_choice_dim: ColorRect
+var _night_choice_panel: PanelContainer
 
 
 func _ready() -> void:
@@ -124,7 +134,6 @@ func _ready() -> void:
 		heal_popup.text = "+%d HP" % healed_amount
 		heal_popup.visible = true
 		_fade_out_popup()
-	_trigger_rest_micro_event()
 
 	var sprite_layer: Node2D = $Stage/SpriteLayer
 	_knight_anchor = Node2D.new()
@@ -142,7 +151,10 @@ func _ready() -> void:
 
 	ready_btn.pressed.connect(_on_ready_pressed)
 	ready_btn_min.pressed.connect(_on_ready_pressed)
-	rest_btn.pressed.connect(_on_rest_pressed)
+	ready_btn.text = "Ready"
+	ready_btn_min.text = "Ready"
+	rest_btn.visible = false
+	rest_btn.disabled = true
 	hide_btn.pressed.connect(_on_hide_pressed)
 	show_btn.pressed.connect(_on_show_pressed)
 	invest_btn.pressed.connect(_open_invest_menu)
@@ -150,11 +162,7 @@ func _ready() -> void:
 	str_spend_btn.pressed.connect(_on_spend_str)
 	con_spend_btn.pressed.connect(_on_spend_con)
 	invest_dim.gui_input.connect(_on_invest_dim_input)
-	_fast_mode_toggle = CheckBox.new()
-	_fast_mode_toggle.text = "Fast Mode"
-	_fast_mode_toggle.button_pressed = bool(_em.get("fast_mode_enabled")) if _em else false
-	_fast_mode_toggle.toggled.connect(_on_fast_mode_toggled)
-	bottom_full.add_child(_fast_mode_toggle)
+	_build_night_choice_popup()
 
 
 func _connect_inventory_signals() -> void:
@@ -265,7 +273,7 @@ func _get_effective_max_hp() -> int:
 func _apply_stats_text_style() -> void:
 	var labels: Array[Label] = [line_hp, line_energy, line_level, line_str, line_con]
 	for label in labels:
-		label.add_theme_color_override("font_color", Color.BLACK)
+		label.add_theme_color_override("font_color", Color(0.96, 0.96, 0.96, 1.0))
 	line_level.add_theme_font_size_override("font_size", 17)
 
 
@@ -646,28 +654,130 @@ func _fade_out_popup() -> void:
 
 
 func _on_ready_pressed() -> void:
-	var em: Node = get_node_or_null("/root/EncounterManager")
-	if em:
-		em.continue_after_camp()
-	else:
-		get_tree().change_scene_to_file("res://scenes/combat/CombatScene.tscn")
+	_play_sfx("ui_confirm", -3.0)
+	_open_night_choice_popup()
 
 
-func _on_fast_mode_toggled(enabled: bool) -> void:
-	if _em:
-		_em.fast_mode_enabled = enabled
+func _roll_scavenge_material() -> Dictionary:
+	var total_weight: int = 0
+	for row in SCAVENGE_MATERIAL_TABLE:
+		total_weight += int((row as Dictionary).get("weight", 1))
+	if total_weight <= 0:
+		return {}
+	var roll: int = randi() % total_weight
+	var acc: int = 0
+	for row in SCAVENGE_MATERIAL_TABLE:
+		acc += int((row as Dictionary).get("weight", 1))
+		if roll < acc:
+			return row
+	return SCAVENGE_MATERIAL_TABLE[0]
 
 
-func _on_rest_pressed() -> void:
-	if _rested:
+func _roll_scavenge_bundle() -> Array[Dictionary]:
+	var target_types: int = randi_range(0, SCAVENGE_MAX_TYPES)
+	var chosen_ids: Dictionary = {}
+	var drops: Array[Dictionary] = []
+	var attempts: int = 0
+	while drops.size() < target_types and attempts < 20:
+		attempts += 1
+		var pick: Dictionary = _roll_scavenge_material()
+		var item_id: String = String(pick.get("item_id", ""))
+		if item_id.is_empty() or chosen_ids.has(item_id):
+			continue
+		chosen_ids[item_id] = true
+		var qty: int = randi_range(0, SCAVENGE_MAX_QTY_PER_LOOT)
+		if qty <= 0:
+			continue
+		drops.append({"item_id": item_id, "qty": qty})
+	if drops.is_empty():
+		var fallback: Dictionary = _roll_scavenge_material()
+		var fallback_id: String = String(fallback.get("item_id", "iron_fragment"))
+		drops.append({"item_id": fallback_id, "qty": 1})
+	return drops
+
+
+func _build_night_choice_popup() -> void:
+	var root: Node = get_node_or_null("UI/Root")
+	if root == null:
 		return
-	_rested = true
-	rest_btn.disabled = true
-	rest_btn.text = "Rested"
+	_night_choice_dim = ColorRect.new()
+	_night_choice_dim.visible = false
+	_night_choice_dim.color = Color(0.0, 0.0, 0.0, 0.62)
+	_night_choice_dim.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_night_choice_dim.mouse_filter = Control.MOUSE_FILTER_STOP
+	root.add_child(_night_choice_dim)
 
+	_night_choice_panel = PanelContainer.new()
+	_night_choice_panel.visible = false
+	_night_choice_panel.custom_minimum_size = Vector2(470, 220)
+	_night_choice_panel.set_anchors_preset(Control.PRESET_CENTER)
+	_night_choice_panel.position = Vector2(-235, -110)
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color(0.08, 0.09, 0.11, 0.96)
+	style.border_color = Color(0.28, 0.30, 0.34, 1.0)
+	style.set_border_width_all(2)
+	style.set_corner_radius_all(8)
+	_night_choice_panel.add_theme_stylebox_override("panel", style)
+	root.add_child(_night_choice_panel)
+
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 12)
+	_night_choice_panel.add_child(col)
+
+	var title := Label.new()
+	title.text = "What would you like to do for tonight?"
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	title.add_theme_font_size_override("font_size", 20)
+	title.add_theme_color_override("font_color", Color(0.96, 0.95, 0.92))
+	col.add_child(title)
+
+	var hint := Label.new()
+	hint.text = "Choose one action, then continue to the route."
+	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.add_theme_font_size_override("font_size", 13)
+	hint.add_theme_color_override("font_color", Color(0.76, 0.78, 0.82))
+	col.add_child(hint)
+
+	var btn_row := HBoxContainer.new()
+	btn_row.add_theme_constant_override("separation", 10)
+	col.add_child(btn_row)
+
+	var rest_choice := Button.new()
+	rest_choice.text = "Rest (Heal 15%)"
+	rest_choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rest_choice.custom_minimum_size = Vector2(0, 44)
+	rest_choice.pressed.connect(_on_night_choice_rest)
+	btn_row.add_child(rest_choice)
+
+	var scav_choice := Button.new()
+	scav_choice.text = "Scavenge (Materials)"
+	scav_choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scav_choice.custom_minimum_size = Vector2(0, 44)
+	scav_choice.pressed.connect(_on_night_choice_scavenge)
+	btn_row.add_child(scav_choice)
+
+
+func _open_night_choice_popup() -> void:
+	if _night_choice_dim == null or _night_choice_panel == null:
+		return
+	_night_choice_dim.visible = true
+	_night_choice_panel.visible = true
+
+
+func _close_night_choice_popup() -> void:
+	if _night_choice_dim:
+		_night_choice_dim.visible = false
+	if _night_choice_panel:
+		_night_choice_panel.visible = false
+
+
+func _on_night_choice_rest() -> void:
+	_play_sfx("heal", -4.0)
+	_close_night_choice_popup()
 	if _em:
 		var max_hp := _get_effective_max_hp()
-		var hp_now: int = _em.player_hp_carry
+		var hp_now: int = _em.player_hp_carry if _em.player_hp_carry >= 0 else max_hp
 		var heal_mult: float = _em.get_camp_heal_multiplier() if _em.has_method("get_camp_heal_multiplier") else 1.0
 		var heal: int = int(max_hp * REST_HEAL_PERCENT * heal_mult)
 		var actual: int = mini(heal, max_hp - hp_now)
@@ -676,11 +786,61 @@ func _on_rest_pressed() -> void:
 			var rs: Node = get_node_or_null("/root/RunStats")
 			if rs and rs.has_method("record_healed"):
 				rs.call("record_healed", actual)
-			_refresh_labels()
-			heal_popup.text = "+%d HP" % actual
-			heal_popup.modulate.a = 1.0
-			heal_popup.visible = true
-			_fade_out_popup()
+			_show_scavenge_gain_toast("+%d HP" % actual)
+	_trigger_rest_micro_event()
+	_refresh_all_panels()
+	_go_to_route_after_night_choice()
+
+
+func _on_night_choice_scavenge() -> void:
+	_play_sfx("ui_use_item", -4.0)
+	_close_night_choice_popup()
+	var loot_parts: PackedStringArray = []
+	var drops: Array[Dictionary] = _roll_scavenge_bundle()
+	for row in drops:
+		var item_id: String = String((row as Dictionary).get("item_id", ""))
+		var qty: int = int((row as Dictionary).get("qty", 1))
+		if item_id.is_empty() or qty <= 0:
+			continue
+		if _run_inventory and _run_inventory.call("add_item", item_id, qty):
+			var name: String = _run_inventory.call("get_item_name", item_id)
+			loot_parts.append("+%d %s" % [qty, name] if qty > 1 else "+%s" % name)
+	if loot_parts.is_empty():
+		# Hard fallback: guarantee at least one crafting material.
+		if _run_inventory:
+			for fallback in SCAVENGE_MATERIAL_TABLE:
+				var fallback_id: String = String((fallback as Dictionary).get("item_id", ""))
+				if fallback_id.is_empty():
+					continue
+				if _run_inventory.call("add_item", fallback_id, 1):
+					var fallback_name: String = _run_inventory.call("get_item_name", fallback_id)
+					loot_parts.append("+%s" % fallback_name)
+					break
+	if not loot_parts.is_empty():
+		_show_scavenge_gain_toast(", ".join(loot_parts))
+	_refresh_all_panels()
+	_go_to_route_after_night_choice()
+
+
+func _go_to_route_after_night_choice() -> void:
+	var em: Node = get_node_or_null("/root/EncounterManager")
+	if em:
+		em.continue_after_camp()
+	else:
+		get_tree().change_scene_to_file("res://scenes/combat/CombatScene.tscn")
+
+
+func _show_scavenge_gain_toast(summary: String) -> void:
+	_play_sfx("ui_buy_sell", -4.0)
+	var toast: Node = get_node_or_null("/root/LootToast")
+	if toast and toast.has_method("show_message"):
+		toast.call("show_message", summary)
+
+
+func _play_sfx(key: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx and sfx.has_method("play_sfx"):
+		sfx.call("play_sfx", key, volume_db, pitch)
 
 
 func _log(msg: String) -> void:

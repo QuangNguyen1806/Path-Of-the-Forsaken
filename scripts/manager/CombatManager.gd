@@ -167,6 +167,7 @@ func ally_execute_skill(skill, target) -> void:
 func player_use_focus() -> void:
 	if state != State.AWAITING_PLAYER:
 		return
+	state = State.PROCESSING
 	player.gain_stamina()
 	log_message.emit("You focus... (+1 Stamina)")
 	action_banner.emit("Focus")
@@ -176,6 +177,7 @@ func player_use_focus() -> void:
 func player_use_block() -> void:
 	if state != State.AWAITING_PLAYER:
 		return
+	state = State.PROCESSING
 	player_blocking = true
 	log_message.emit("You raise your shield! (50% damage reduction this turn)")
 	var on_block_stamina: int = _get_on_block_stamina_gain()

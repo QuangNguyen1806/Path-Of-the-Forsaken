@@ -66,6 +66,7 @@ var _loot_toast: Node
 
 func _ready() -> void:
 	_log("[CombatScene] _ready() START")
+	_play_sfx("combat_start", -4.0)
 
 	get_viewport().size_changed.connect(_on_viewport_resized)
 
@@ -451,6 +452,7 @@ func _run_player_skill_animation(skill_name: String, target) -> void:
 	if _player_animator.has_method("is_dead_locked") and bool(_player_animator.call("is_dead_locked")):
 		return
 	_anim_log("run player skill anim -> %s" % skill_name)
+	_play_sfx("magic_charge" if _looks_magic_skill(skill_name) else "combat_slash", -5.0)
 	_is_blocking_visual = false
 
 	var target_anchor := _get_enemy_anchor_for_target(target)
@@ -483,11 +485,13 @@ func _on_enemy_died_visual(enemy: Node) -> void:
 	if anchor == null:
 		return
 	anchor.visible = false
+	_play_sfx("combat_enemy_death", -4.0)
 
 
 func _on_enemy_hp_changed(new_hp: int, _max_hp: int, enemy: Node) -> void:
 	var last_hp: int = int(_enemy_last_hp.get(enemy, new_hp))
 	if new_hp < last_hp:
+		_play_sfx("combat_hit", -7.0, randf_range(0.94, 1.07))
 		_impact_feedback(new_hp <= 0)
 	if (not _final_boss_phase2_music_started) and _is_dragon_boss_fight():
 		var enemy_name: String = String(enemy.entity_name).to_lower()
@@ -549,6 +553,7 @@ func _run_ally_skill_animation(skill_name: String, anchor: Node2D, target_anchor
 	var home := anchor.position
 	var attack_pos := target_anchor.position + Vector2(-ally_attack_offset_px, 0.0)
 	_anim_log("ally attack anim -> %s" % skill_name)
+	_play_sfx("combat_slash", -6.0, 1.05)
 	var tw_in := create_tween()
 	tw_in.tween_property(anchor, "position", attack_pos, ally_attack_move_sec * _anim_speed_mult).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await tw_in.finished
@@ -581,6 +586,7 @@ func _run_enemy_skill_animation(skill_name: String, anchor: Node2D) -> void:
 	var home := anchor.position
 	var attack_pos := _player_home_position + Vector2(enemy_attack_offset_px, 0.0)
 	_anim_log("enemy attack anim -> %s" % skill_name)
+	_play_sfx("magic_fire" if _looks_magic_skill(skill_name) else "combat_slash", -6.0, 0.95)
 	var tw_in := create_tween()
 	tw_in.tween_property(anchor, "position", attack_pos, enemy_attack_move_sec * _anim_speed_mult).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	await tw_in.finished
@@ -627,6 +633,7 @@ func _on_player_block_animation() -> void:
 	if _player_animator == null:
 		return
 	_anim_log("signal player_block_animation")
+	_play_sfx("combat_block", -5.0)
 	_is_blocking_visual = true
 	_block_waiting_for_enemy_round = true
 	_enemy_round_seen_since_block = false
@@ -662,6 +669,7 @@ func _on_player_hp_changed(new_hp: int, _max_hp: int) -> void:
 		return
 	if new_hp < _last_player_hp and new_hp > 0 and _player_animator != null:
 		_anim_log("hp drop %d -> %d : play hurt" % [_last_player_hp, new_hp])
+		_play_sfx("combat_hit", -6.0, 0.92)
 		_player_animator.call("play_hurt_once")
 		_impact_feedback(false)
 	_last_player_hp = new_hp
@@ -670,6 +678,7 @@ func _on_player_hp_changed(new_hp: int, _max_hp: int) -> void:
 func _on_player_died_visual() -> void:
 	if _player_animator != null:
 		_anim_log("player_died -> play dead")
+		_play_sfx("combat_enemy_death", -3.0, 0.85)
 		_player_animator.call("play_dead_hold_last_frame")
 
 
@@ -698,6 +707,17 @@ func _apply_equipment_bonuses_to_player(player: Node, run_inventory: Node) -> vo
 func _anim_log(msg: String) -> void:
 	if DEBUG_ANIM:
 		print("[CombatAnim] ", msg)
+
+
+func _looks_magic_skill(skill_name: String) -> bool:
+	var s: String = skill_name.to_lower()
+	return s.find("fire") >= 0 or s.find("magic") >= 0 or s.find("poison") >= 0 or s.find("thunder") >= 0
+
+
+func _play_sfx(key: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx and sfx.has_method("play_sfx"):
+		sfx.call("play_sfx", key, volume_db, pitch)
 
 
 func _impact_feedback(strong: bool) -> void:

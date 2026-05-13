@@ -252,6 +252,7 @@ static func _w(
 
 static func _build_pool() -> void:
 	_FOREST_POOL = [
+		_w("evt_taco_stand", 12, "Taco Stand", "A taco stand is somehow sitting in the middle of the forest.", _IMG_SHOP, 0, {"act": 1, "category": "shop"}),
 		_w("evt_potion_store", 12, "Potion Store", "A Potion store in the middle of the forest", _IMG_POTION_STORE, 0, {"act": 1, "category": "shop"}),
 		_w("evt_chest", 10, "Chest", "A suspicious-looking chest in the middle of the forest...", _IMG_CHEST_FOREST, 0, {"act": 1, "category": "scavenge"}),
 		_w("evt_cursed_ring", 8, "Corpse in the Ditch", "A corpse with a ring that should have stayed buried.", _IMG_CURSED_RING, 0, {"act": 1, "category": "risk", "arc_id": "forest_debt"}),
@@ -284,6 +285,7 @@ static func _build_pool() -> void:
 		_w("evt_the_knight_again", 5, "The Knight Again", "The weeping knight reappears, somehow even louder than before.", _IMG_THE_KNIGHT_AGAIN, 0, {"act": 2, "category": "story", "requires_flag": "befriended_weeping_knight", "once_per_run": true, "arc_id": "forsaking"}),
 		_w("evt_man_suit", 6, "Man in a Suit", "A strange man in a suit. He seems to offer something.", _IMG_MAN_SUIT, 0, {"act": 3, "category": "story"}),
 		_w("evt_king_forest", 7, "King Of The Forest", "A self-proclaimed \"king of the forest\" stands in the distance.", _IMG_KING_FOREST, 0, {"act": 3, "category": "subclass", "once_per_run": true}),
+		_w("evt_strange_man", 7, "Strange Man", "A strange man blocks the road and waits for you.", _IMG_STRANGE_MAN, 0, {"act": 3, "category": "combat_only"}),
 		_w("evt_mercenary_oath", 6, "Mercenary Oath", "Three banners offer three different creeds.", _IMG_MERCENARY_OATH, 0, {"act": 3, "category": "story", "once_per_run": true}),
 		_w("evt_debt_collectors", 7, "Debt Collectors", "Ledger-keepers demand what the road says you owe.", _IMG_DEBT_COLLECTORS, 0, {"act": 3, "category": "risk", "requires_flag": "has_cursed_ring", "arc_id": "forest_debt"}),
 		_w("evt_last_campfire", 7, "Last Campfire", "A final rest asks whether you want safety or momentum.", _IMG_LAST_CAMPFIRE, 0, {"act": 3, "category": "story", "once_per_run": true}),
@@ -305,7 +307,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_COMBAT1,
 				"Patrol",
-				"Armed figures step from the brush like they rehearsed it. Trouble already waited, already bored — and it has questions about your direction.",
+				"Armed scouts step out of the brush and block your path.",
 				[_cc("Fight", "forest_default")],
 			),
 		},
@@ -316,19 +318,40 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_CURSED_RING,
 				"The trail",
-				"A howl threads the trees; it might be wind, might be teeth. You follow the sound until you feel like part of the same warning.",
+				"A howl echoes through the trees. Something hostile is close.",
 				[_cc("Engage", "wolf")],
 			),
 		},
 	}
 	# Shops
+	_events["evt_taco_stand"] = {
+		"start": "a",
+		"steps": {
+			"a": _st(
+				_IMG_SHOP,
+				"Taco Stand",
+				"A taco stand sits in the middle of the forest. It should not be here, but it smells great.",
+				[
+					{
+						"label": "Order food (open taco shop)",
+						"outcome": "shop",
+						"shop_preset": "taco_stand",
+						"shop_title": "Taco Stand",
+						"shop_bg": _IMG_SHOP,
+						"post_shop_fight": "",
+					},
+					_cc("Too weird. Move on.", ""),
+				],
+			),
+		},
+	}
 	_events["evt_potion_store"] = {
 		"start": "a",
 		"steps": {
 			"a": _st(
 				_IMG_POTION_STORE,
 				"Potion Store",
-				"A Potion store in the middle of the forest. It has a door, a sign, a bell, and absolutely no surrounding town to explain any of those things. Bottles glow behind dusty windows, and the smell of herbs leaks out through the frame like steam from a kettle.",
+				"A potion store sits alone in the forest. It should not be here, but the shelves are full.",
 				[
 					{
 						"label": "Enter the potion store",
@@ -366,7 +389,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_WITCH_DEBT,
 				"Potion seller",
-				"The path narrows where a handcart has been wrestled between two fat oaks. Glass vials clink in neat rows — reds that look like wine, blues that look like bruises, greens that promise sleep or waking depending on the label you cannot quite read. The seller is a woman with ink-stained fingers and a voice that has talked a hundred travelers out of bleeding to death. She does not look up at first; she is counting coins as if they were heartbeats. \"Stock up while your skin is still yours,\" she murmurs, as if quoting a prayer she wrote herself. The forest listens when money changes hands here; something small and greedy always answers the clink.",
+				"A potion seller blocks the path with a cart of glowing bottles. She says to buy now while you still can.",
 				[
 					{
 						"label": "Step up to the cart (open shop — trouble may follow)",
@@ -385,7 +408,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_WITCH_DEBT,
 				"Traveling armorer",
-				"A wagon heavy with leather straps and iron rings has sunk a wheel-rut into the mud so deep it might be permanent. Hammers ring in slow rhythm; sparks crawl along the awning like fireflies that forgot how to fly. The armorer wipes soot from his brow with a rag that used to be a banner. He sizes you the way a butcher sizes a joint — not cruel, just practiced. \"Steel does not care who holds it,\" he says, tapping a blade that hums against your teeth. \"But I do. Step inside if you want honest weight. Step away if you cannot pay — the road behind you is already watching.\"",
+				"A traveling armorer waits by a heavy wagon. He offers gear, but trouble may follow.",
 				[
 					{
 						"label": "Enter the cart (shop — expect company after)",
@@ -404,7 +427,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_RING_RESOLUTION,
 				"Charm peddler",
-				"A crooked stand hangs with hooks that have never been straight: bone, glass, wire twisted into knots that hurt to follow with your eyes. The peddler grins with too many teeth — or maybe the light is wrong. \"Every charm is a story someone else survived,\" he whispers, as if sharing a dirty secret. \"You do not wear them. They wear you — just a little, just enough to matter when the dice fall wrong.\" The air smells of ozone and old perfume. Somewhere in the trees, a branch snaps, too synchronized to be wind.",
+				"A charm seller offers strange trinkets made of bone and glass. He says they help, but his smile is not comforting.",
 				[
 					{
 						"label": "Browse the hooks (shop — then eight legs or worse)",
@@ -423,7 +446,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_LOCKED_RELIQUARY,
 				"Black market fence",
-				"Lantern light does not belong here — yet a hooded figure has arranged one anyway, as if daring the forest to complain. Crates sit on oilcloth; the shapes inside do not match any honest quartermaster's list. Coins click in a velvet bag like insects in a jar. \"No writs,\" the fence breathes. \"No names. Plenty of witnesses — but none who will remember you kindly.\" The path behind you feels longer than it was. The path ahead smells like rain on hot iron. Whatever you buy, you will carry it in more than your pack.",
+				"A hooded trader runs a black market stall. The goods look useful, but none of this is legal.",
 				[
 					{
 						"label": "Do business in shadow (shop — authority may disagree)",
@@ -442,7 +465,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_CAMP,
 				"Guild quartermaster",
-				"Crates stamped with a seal you half-recognize are stacked like fortifications. The quartermaster's quill scratches parchment with the sound of a blade being sharpened slowly. \"If you are guild-touched, you eat,\" he says without looking up. \"If you are not, you still eat — you just sign first.\" Ink smears on his thumb like old blood. Through the flap, you see folded cloaks, bundled rations, and a rack of weapons cleaned to a mirror shine — each reflection a narrow version of yourself, asking what you are willing to owe for certainty.",
+				"A guild quartermaster has supplies stacked in crates. He will sell to anyone who signs the ledger.",
 				[
 					{
 						"label": "Sign for supplies (open guild shop)",
@@ -497,7 +520,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_CAMP,
 				"Locked reliquary",
-				"A box the size of a child's coffin sits half-buried in leaf-litter, wrapped in chains that have rusted into art. Wax seals flake when you breathe near them; beneath, runes crawl like slow insects under glass. Your tongue tastes of pennies and storm air — the body warning you before the mind agrees. Whatever sleeps inside is not asleep the way animals sleep. It is asleep the way a held breath is asleep: waiting for you to make a mistake loud enough to justify waking.",
+				"A chained reliquary sits half-buried in leaves. It looks old, sealed, and dangerous.",
 				[
 					_ch("Pry the seal (STR 4+)", "str"),
 					_ch("Endure the ward (CON 3+)", "con"),
@@ -693,7 +716,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_MAN_SUIT,
 				"Man in a Suit",
-				"You look at a strange man. He stands in the middle of the forest wearing a suit too clean for mud, rain, or common sense. He says nothing at first. He only watches, patient and perfectly still, as if he expected you at this exact point in the trees.",
+				"A man in a clean suit stands in the forest and watches you. He seems to have been waiting.",
 				[
 					_cc("Get weirded out and leave", ""),
 					_ch("Approach the man", "pills"),
@@ -727,7 +750,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_CAMP,
 				"Corpse in the ditch",
-				"The ditch is shallow — more insult than grave. Mud has dried in cracked lines across a stranger's sleeve, and yet the hand that juts from the earth looks almost posed, palm up, fingers half-curled as if offering a secret. A ring catches light it has no right to hold: greenish metal, a stone too dark to reflect sky. Warmth breathes up from it when you merely think about touching it, the way fever breathes under a closed door. Flies drone, lazy and drunk. Somewhere, a crow laughs once and refuses to explain itself.",
+				"A corpse lies in a ditch with a strange ring on its hand. The ring feels wrong, but hard to ignore.",
 				[
 					{
 						"label": "Slip the ring free (take it — debts follow)",
@@ -754,7 +777,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_CAMP,
 				"Glowing spring",
-				"Water should not glow the way this water glows — not unless something beneath the stones is dreaming with its mouth open. The spring pools in a basin of smooth black rock, ringed by petals that have no business blooming this deep under canopy. Steam rises without heat; cold climbs your shins anyway. Your reflection wavers and comes back wrong for half a heartbeat, as if the surface remembered someone else first. Thirst is a small animal in your throat, scratching. The forest has not offered you many gifts without teeth; this one hums like a lullaby and smells like copper.",
+				"A glowing spring bubbles between black rocks. It looks healing, but it may draw danger.",
 				[
 					{
 						"label": "Drink deep (full heal — something may notice)",
@@ -826,9 +849,9 @@ static func _build_events() -> void:
 		"start": "a",
 		"steps": {
 			"a": _st(
-				_IMG_HAUNTED_BOSS,
+				_IMG_STRANGE_MAN,
 				"Strange man",
-				"He stands where the path should be empty, hands loose, boots planted as if he grew there overnight. No pack, no banner, no reason — just eyes that track you the way a hawk tracks a mouse that still believes it is hidden. When he speaks, his voice is ordinary. That is what makes your skin crawl. \"Wrong road,\" he says softly, as if apologizing for the world. \"Or right road, wrong hour.\" His weight shifts forward a hair; not a threat yet — a promise that the next second can become one without asking permission. The birds have stopped. The insects too. Even the wind is holding its breath to listen.",
+				"He stands in the road like he was waiting for you. \"Wrong road,\" he says, then reaches for his weapon.",
 				[_cc("Answer steel with steel", "strange_man")],
 			),
 		},
@@ -839,7 +862,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_STRANGE_MAN,
 				"Bandit toll",
-				"Rope stretches between two trees at chest height, weighted with bells that do not ring until they mean to. Three figures materialize from nowhere the way smoke gathers — not fast, not slow, simply inevitable. The leader hooks a thumb through his belt where coin should hang; his grin is a practiced tool. \"Twenty gold,\" he says, as if naming a weather condition. \"Or we teach you how rope writes poetry on pride.\" Behind him, a bowstring whispers against leather. The road is yours if you can pay for the syllable.",
+				"A rope blocks the path. Three bandits step out and demand twenty gold to pass.",
 				[
 					{
 						"label": "Pay twenty gold for safe passage",
@@ -876,7 +899,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_CAMP,
 				"Haunted clearing",
-				"The sun is wrong here — too white, too thin, as if filtered through milk. Your breath fogs and vanishes too fast. A bell tolls once in your inner ear without a tower to justify it. Shapes at the treeline stand too still to be deer; when you glance away, they inch closer in the corner of your vision. A name rides the wind, almost yours, almost not. The clearing wants you to admit you are afraid out loud. Fear is the toll; courage is just fear with a sword in its hand.",
+				"The clearing feels wrong. The air turns cold, and shadows move at the edge of your sight.",
 				[_cc("Face what lingers", "haunted_undead")],
 			),
 		},
@@ -887,7 +910,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_COMBAT1,
 				"Rival adventurer",
-				"The trail widens just enough for two — and the other traveler has already claimed the center as if birthright. Leathers oiled to a soft gleam, blade hung for a cross draw, smile that lands like a slap. \"I know that look,\" they say, rolling a shoulder loose. \"You think you are the protagonist here.\" Ash crunches under their boot in a rhythm meant to be heard. Behind their eyes lives a ledger: wins, losses, grudges kept warm. There is not enough road for both stories. Not enough glory to split without it turning into math. Talk time is over; the forest loves a duel because it never has to pick sides — only clean up.",
+				"A rival adventurer blocks the road and challenges you. Only one of you will leave proud.",
 				[_cc("Accept the duel", "mini_rival")],
 			),
 		},
@@ -908,7 +931,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_CAMP,
 				"Fey Wanderer",
-				"Hail! Have you come to explore this wondrous part of the forest too? The stranger steps from a curtain of hanging moss as if the forest itself had parted for him. His voice is honey over steel — warm, musical, and a little too interested in your breath. \"I seek out places like this wherever I go,\" he says, turning a palm toward the bruised-purple light that filters through the canopy. \"Old roads remember old bargains. I can teach you my ways if you wish to learn — how to read the lie in a bird's call, how to walk so the roots do not gossip. Or…\" He tilts his head; his eyes glitter with something that is not quite mischief and not quite mercy. \"You could simply take what the wild offers and be on your way. The wood always charges interest either way.\"",
+				"A fey wanderer steps out of the trees and offers help. He can teach you, or you can just take a small gift and leave.",
 				[
 					{
 						"label": "Accept the fey pact (+1 stat point and a small heal)",
@@ -931,7 +954,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_CAMP,
 				"Roadside shrine",
-				"A niche carved into stone holds a candle that should have guttered hours ago — yet the flame stands straight, smokeless, patient. Offerings crowd the ledge: coins blackened by weather, ribbons faded to the color of forgetting, a child's toy missing one eye. The air here is thicker, slower, as if time has agreed to be polite. Your shoulders unclench before you decide to trust the place. Kneeling feels less like prayer and more like admitting you are tired in a language your body understands. Whatever watches from the treeline does not rush you. That is either mercy… or confidence.",
+				"A small shrine stands by the road with a candle still burning. The place feels calm for a moment.",
 				[
 					{
 						"label": "Kneel and rest (full heal — peace is rarely free)",
@@ -1601,7 +1624,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_DRAGON,
 				"The Ashen Dragon",
-				"The forest opens into scorched stone. A dragon older than the road lifts its head, wings blotting out the moonlight.",
+				"The forest opens into scorched stone. A huge dragon rises and blocks the gate.",
 				[_cc("Face the true final boss", "dragon_final_boss")],
 			),
 		},
@@ -1612,7 +1635,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_THE_EXILE_TWO,
 				"Another Forsaken",
-				"You find another exile at the edge of the road, coat torn and boots gone soft with mud. She studies you for a long second, then asks if you've got enough left in you to share.",
+				"You meet another exile by the road. She asks if you can spare food.",
 				[
 					{"label": "Share your last ration", "outcome": "heal_carry", "amount": 8, "grants_flag": "fed_exile", "next_step": "b", "counter_delta_key": "kindness_events", "counter_delta_value": 1, "then_combat": "forest_soft"},
 					{"label": "Keep moving", "outcome": "combat", "fight_key": "forest_default"},
@@ -1622,7 +1645,7 @@ static func _build_events() -> void:
 			"b": _st(
 				_IMG_THE_EXILE_TWO,
 				"She Doesn't Smile, But",
-				"She eats in silence, then tears a strip from her sleeve and marks a patrol route in charcoal on your map. \"Left fork after the dead pine. Less steel there.\"",
+				"She eats quietly, then marks a safer patrol route on your map.",
 				[
 					{"label": "Take the route", "outcome": "gold_gain", "amount": 15, "grants_flag": "exile_ally", "then_combat": "forest_soft"}
 				],
@@ -1630,7 +1653,7 @@ static func _build_events() -> void:
 			"c": _st(
 				_IMG_THE_EXILE_TWO,
 				"Fragments",
-				"\"They didn't just exile us,\" she says. \"They trained the world to forget us.\" The sentence sticks with you longer than the cold does.",
+				"She says the Accord did more than exile people - it made others forget them.",
 				[_cc("Move on quietly", "forest_default")],
 			),
 		},
@@ -1641,7 +1664,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_THE_RUSTED_SHRINE,
 				"Rusted Shrine",
-				"An iron saint stands crooked under ivy, one hand extended palm-up. The old offering bowl is empty except for a bent coin and rainwater.",
+				"An old iron shrine stands under ivy. A rusted bowl sits out for offerings.",
 				[
 					{"label": "Leave 10 gold", "outcome": "pay_gold", "cost": 10, "pass_next": "offered", "fail_next": "broke"},
 					{"label": "Take the remaining coins", "outcome": "gold_gain", "amount": 8, "grants_flag": "shrine_robbed", "then_combat": "forest_cursed"},
@@ -1651,12 +1674,12 @@ static func _build_events() -> void:
 			"offered": _st(
 				_IMG_THE_RUSTED_SHRINE,
 				"Something Answers",
-				"The coin sinks into the rust with a soft hiss. For a heartbeat the air feels warm; for the next, hostile.",
-				[{"label": "The shrine feels charged — but you can't know if this god still listens", "roll_chance": 0.5, "roll_pass_next": "good", "roll_fail_next": "bad"}],
+				"Your coin sinks into the rust. The air feels warm, then suddenly tense.",
+				[{"label": "Wait and see what happens", "roll_chance": 0.5, "roll_pass_next": "good", "roll_fail_next": "bad"}],
 			),
-			"good": _st(_IMG_THE_RUSTED_SHRINE, "Warmth", "Heat rolls through your ribs and settles in your hands. For once, the road gives something back.", [{"label": "Breathe it in", "outcome": "full_heal", "then_combat": "forest_soft"}]),
-			"bad": _st(_IMG_THE_RUSTED_SHRINE, "Silence", "Nothing happens for several seconds. Then your knuckles ache like winter got under your skin.", [{"label": "Step back", "outcome": "heal_carry", "amount": -5, "then_combat": "forest_default"}]),
-			"broke": _st(_IMG_THE_RUSTED_SHRINE, "Empty Pockets", "You pat your coat and come up with lint and stubbornness. The statue remains unimpressed.", [_cc("Move on", "forest_default")]),
+			"good": _st(_IMG_THE_RUSTED_SHRINE, "Warmth", "A warm pulse moves through your body. You feel restored.", [{"label": "Take the blessing", "outcome": "full_heal", "then_combat": "forest_soft"}]),
+			"bad": _st(_IMG_THE_RUSTED_SHRINE, "Silence", "Nothing good comes back. Your hands ache from the cold metal.", [{"label": "Step back", "outcome": "heal_carry", "amount": -5, "then_combat": "forest_default"}]),
+			"broke": _st(_IMG_THE_RUSTED_SHRINE, "Empty Pockets", "You do not have enough coin to offer.", [_cc("Move on", "forest_default")]),
 		},
 	}
 	_events["evt_the_deserter"] = {
@@ -1665,17 +1688,17 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_THE_DESERTER,
 				"The Deserter",
-				"An Accord deserter holds up both hands before you can draw steel. He has patrol maps, a shaky voice, and no loyalty left to sell except the expensive kind.",
+				"An Accord deserter offers to sell patrol routes. He looks scared but ready to run.",
 				[
 					{"label": "Buy the schedule (30 gold)", "outcome": "pay_gold", "cost": 30, "pass_next": "paid", "fail_next": "cant"},
 					{"label": "Take it by force (STR 3+)", "check": "STR", "threshold": 3, "pass_next": "force_ok", "fail_next": "force_fail"},
-					_cc("Refuse. You owe nothing to this world's mercenaries.", "soldier_hard"),
+					_cc("Refuse and move on", "soldier_hard"),
 				],
 			),
 			"paid": _st(_IMG_THE_DESERTER, "Marked Paths", "The map is detailed. You'll avoid one ambush tonight.", [{"label": "You know the road ahead", "outcome": "add_xp", "xp": 10, "grants_flags": ["has_patrol_map", "skip_next_combat"], "counter_delta_key": "intel_routes", "counter_delta_value": 1, "then_combat": "forest_soft"}]),
 			"cant": _st(_IMG_THE_DESERTER, "No Credit", "\"Then we're both unlucky,\" he says, and reaches for the knife in his boot.", [_cc("Fight", "soldier_hard")]),
-			"force_ok": _st(_IMG_THE_DESERTER, "Quick Work", "You disarm him before he can blink and rip the parchment from his sleeve. He's alive. Barely grateful.", [{"label": "Take the map and coin", "outcome": "gold_gain", "amount": 20, "grants_flags": ["has_patrol_map", "skip_next_combat"], "then_combat": "forest_soft"}]),
-			"force_fail": _st(_IMG_THE_DESERTER, "Bad Angle", "He wasn't fast, but he was desperate, and desperate people make ugly openings.", [_cc("Survive the scramble", "soldier_hard")]),
+			"force_ok": _st(_IMG_THE_DESERTER, "Quick Work", "You disarm him and take the map.", [{"label": "Take the map and coin", "outcome": "gold_gain", "amount": 20, "grants_flags": ["has_patrol_map", "skip_next_combat"], "then_combat": "forest_soft"}]),
+			"force_fail": _st(_IMG_THE_DESERTER, "Bad Angle", "He panics and lunges first.", [_cc("Survive the scramble", "soldier_hard")]),
 		},
 	}
 	_events["evt_the_hollow_tree"] = {
@@ -1684,7 +1707,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_THE_HOLLOW_TREE,
 				"The Hollow Tree",
-				"The trunk is wide enough to stand inside. It smells like old resin, wet fur, and a little too much metal to be natural.",
+				"The hollow trunk is big enough to climb into. Something inside smells alive.",
 				[
 					{"label": "Reach in (blind)", "roll_chance": 0.6, "roll_pass_next": "safe", "roll_fail_next": "poisoned"},
 					{"label": "Torch it first", "outcome": "combat", "fight_key": "fire_swarm", "grants_flag": "pending_hollow_torch_loot"},
@@ -1692,9 +1715,9 @@ static func _build_events() -> void:
 					{"label": "Smell it carefully first (CON 3+)", "check": "CON", "threshold": 3, "pass_next": "safe", "fail_next": "poisoned"},
 				],
 			),
-			"safe": _st(_IMG_THE_HOLLOW_TREE, "Careful Hands", "You find a satchel wedged behind roots and avoid the nest by sheer patience.", [{"label": "Take the stash", "outcome": "chest_loot", "next_step": "open"}]),
-			"poisoned": _st(_IMG_THE_HOLLOW_TREE, "Nest Bite", "Something stings your wrist from inside the trunk. By the time you pull back, your arm is numb and angry.", [{"label": "Shake it off", "outcome": "heal_carry", "amount": -15, "then_combat": "forest_default"}]),
-			"open": _st(_IMG_CHEST_OPEN, "Split Bark", "Coins, twine, and dried blood. Whoever hid this never came back for it.", [_cc("Move on", "forest_soft")]),
+			"safe": _st(_IMG_THE_HOLLOW_TREE, "Careful Hands", "You pull out a hidden satchel without waking the nest.", [{"label": "Take the stash", "outcome": "chest_loot", "next_step": "open"}]),
+			"poisoned": _st(_IMG_THE_HOLLOW_TREE, "Nest Bite", "Something inside bites your wrist. Your arm goes numb.", [{"label": "Shake it off", "outcome": "heal_carry", "amount": -15, "then_combat": "forest_default"}]),
+			"open": _st(_IMG_CHEST_OPEN, "Split Bark", "You find coin and old supplies stuffed in the trunk.", [_cc("Move on", "forest_soft")]),
 		},
 	}
 	_events["evt_the_wolf_pack"] = {
@@ -1731,9 +1754,9 @@ static func _build_events() -> void:
 					{"label": "Offer a drink (5 gold)", "outcome": "pay_gold", "cost": 5, "pass_next": "kind", "fail_next": "talk"},
 				],
 			),
-			"talk": _st(_IMG_THE_CRYING_KNIGHT, "A Very Long Story", "\"Three days,\" he says. \"I tracked bandits, found nothing, and then lost the horse anyway.\" He points behind him. You hear chewing.", [{"label": "Help him look", "next": "horse"}, {"label": "That's rough. Keep walking. (STR 4+)", "check": "STR", "threshold": 4, "pass_next": "leave_ok", "fail_next": "leave_fail"}]),
-			"kind": _st(_IMG_THE_CRYING_KNIGHT, "Sobriety", "He drinks, exhales once, and the panic leaves his face. \"You're decent,\" he says, like it's news.", [{"label": "Take his spare rations", "outcome": "heal_carry", "amount": 18, "grants_flag": "befriended_weeping_knight", "then_combat": "forest_soft"}]),
-			"horse": _st(_IMG_THE_CRYING_KNIGHT, "Found It", "The horse is twenty feet away, eating grass and judging both of you.", [{"label": "Return triumphant", "outcome": "gold_gain", "amount": 25, "grants_flag": "befriended_weeping_knight", "next_step": "horse_xp"}]),
+			"talk": _st(_IMG_THE_CRYING_KNIGHT, "A Very Long Story", "He says he chased bandits for days and somehow lost his horse.", [{"label": "Help him look", "next": "horse"}, {"label": "That's rough. Keep walking. (STR 4+)", "check": "STR", "threshold": 4, "pass_next": "leave_ok", "fail_next": "leave_fail"}]),
+			"kind": _st(_IMG_THE_CRYING_KNIGHT, "Sobriety", "He calms down after the drink and thanks you.", [{"label": "Take his spare rations", "outcome": "heal_carry", "amount": 18, "grants_flag": "befriended_weeping_knight", "then_combat": "forest_soft"}]),
+			"horse": _st(_IMG_THE_CRYING_KNIGHT, "Found It", "The horse is nearby, calmly eating grass.", [{"label": "Return triumphant", "outcome": "gold_gain", "amount": 25, "grants_flag": "befriended_weeping_knight", "next_step": "horse_xp"}]),
 			"horse_xp": _st(_IMG_THE_CRYING_KNIGHT, "Round Trip", "He stares at the horse for five full seconds. \"I walked in circles.\"", [{"label": "Take the reward and leave", "outcome": "add_xp", "xp": 20, "then_combat": "forest_soft"}]),
 			"leave_ok": _st(_IMG_THE_CRYING_KNIGHT, "No Incident", "You peel away before the conversation gets stranger.", [_cc("Move on", "forest_default")]),
 			"leave_fail": _st(_IMG_THE_CRYING_KNIGHT, "Grabbed", "He lurches up and catches your sleeve, panic making him clumsy and dangerous.", [_cc("Break free", "grief_stricken_knight")]),
@@ -1745,7 +1768,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_THE_FOG_ALTAR,
 				"Fog Altar",
-				"The fog spins in a perfect circle around a low stone table. Three candles wait unlit: black, white, and red wax that smells faintly of copper.",
+				"Fog circles a low altar. Three unlit candles wait on the stone.",
 				[
 					{"label": "Light the black candle", "next": "b_void", "grants_flag": "void_touched"},
 					{"label": "Light the white candle", "next": "b_light"},
@@ -1753,9 +1776,9 @@ static func _build_events() -> void:
 					{"label": "Take the dagger", "outcome": "combat", "fight_key": "altar_guardian", "grants_flag": "pending_humming_dagger"},
 				],
 			),
-			"b_void": _st(_IMG_THE_FOG_ALTAR, "The Black Flame", "The world goes quiet. Your wounds close, but something else opens.", [{"label": "Breathe through it", "outcome": "full_heal", "grants_flag": "shadowmarked", "then_combat": "forest_medium"}]),
-			"b_light": _st(_IMG_THE_FOG_ALTAR, "The White Flame", "Warmth rises up your spine and a name almost returns to your tongue.", [{"label": "Hold onto it", "outcome": "heal_carry", "amount": 25, "next_step": "b_light_xp"}]),
-			"b_light_xp": _st(_IMG_THE_FOG_ALTAR, "Fading Echo", "The feeling passes before you can keep it.", [{"label": "Keep moving", "outcome": "add_xp", "xp": 15, "then_combat": "forest_soft"}]),
+			"b_void": _st(_IMG_THE_FOG_ALTAR, "The Black Flame", "A dark flame flares, and your wounds close fast.", [{"label": "Breathe through it", "outcome": "full_heal", "grants_flag": "shadowmarked", "then_combat": "forest_medium"}]),
+			"b_light": _st(_IMG_THE_FOG_ALTAR, "The White Flame", "A warm light runs through your body and settles your nerves.", [{"label": "Hold onto it", "outcome": "heal_carry", "amount": 25, "next_step": "b_light_xp"}]),
+			"b_light_xp": _st(_IMG_THE_FOG_ALTAR, "Fading Echo", "The warmth fades, but you keep moving.", [{"label": "Keep moving", "outcome": "add_xp", "xp": 15, "then_combat": "forest_soft"}]),
 		},
 	}
 	_events["evt_the_old_map"] = {
@@ -1771,7 +1794,7 @@ static func _build_events() -> void:
 					{"label": "Leave the dead in peace", "outcome": "add_xp", "xp": 10, "counter_delta_key": "kindness_events", "counter_delta_value": 1, "then_combat": "forest_default"},
 				],
 			),
-			"search_done": _st(_IMG_THE_OLD_MAP, "Pocket Weight", "You find coin and a cheap charm. Something whistles in the trees.", [{"label": "Risk lingering", "roll_chance": 0.5, "roll_pass_next": "search_safe", "roll_fail_next": "search_raid"}]),
+			"search_done": _st(_IMG_THE_OLD_MAP, "Pocket Weight", "You find coin and a cheap charm. You hear someone nearby.", [{"label": "Risk lingering", "roll_chance": 0.5, "roll_pass_next": "search_safe", "roll_fail_next": "search_raid"}]),
 			"search_safe": _st(_IMG_THE_OLD_MAP, "Quiet", "No one comes. You move on before luck changes its mind.", [_cc("Leave quickly", "forest_soft")]),
 			"search_raid": _st(_IMG_THE_OLD_MAP, "Scavengers", "Boots scrape bark behind you. Too late to leave quietly now.", [_cc("Fight them off", "scavenger_raid")]),
 		},
@@ -1790,13 +1813,13 @@ static func _build_events() -> void:
 					{"label": "Join the fire for warmth only", "outcome": "heal_carry", "amount": 10, "next_step": "warm_xp"},
 				],
 			),
-			"gamble": _st(_IMG_THE_GAMBLER_CAMP, "Dice Roll", "The die tumbles once, twice, then settles crooked against the bowl edge. Everyone leans in.", [{"label": "Call high (STR 3+)", "check": "STR", "threshold": 3, "pass_next": "win", "fail_next": "lose"}]),
+			"gamble": _st(_IMG_THE_GAMBLER_CAMP, "Dice Roll", "The die spins and lands. Everyone waits for your call.", [{"label": "Call high (STR 3+)", "check": "STR", "threshold": 3, "pass_next": "win", "fail_next": "lose"}]),
 			"win": _st(_IMG_THE_GAMBLER_CAMP, "Clean Win", "You scoop the pot before they can change their minds.", [{"label": "Take the winnings", "outcome": "gold_gain", "amount": 30, "then_combat": "forest_medium"}]),
 			"lose": _st(_IMG_THE_GAMBLER_CAMP, "Bad Beat", "The camp laughs with the kind of sympathy that still counts your money first.", [_cc("Move on", "forest_default")]),
 			"pick_ok": _st(_IMG_THE_GAMBLER_CAMP, "Light Fingers", "You lift a purse while the loudest gambler argues with his own dice.", [{"label": "Slip away", "outcome": "gold_gain", "amount": 15, "then_combat": "forest_soft"}]),
 			"pick_fail": _st(_IMG_THE_GAMBLER_CAMP, "Caught", "A hand clamps your wrist mid-reach. \"Wrong game,\" the owner says.", [_cc("Fight angry gamblers", "angry_gamblers")]),
-			"patrol_xp": _st(_IMG_THE_GAMBLER_CAMP, "Useful Rumors", "The camp goes quiet while you trace patrol routes in ash. They pay for good intelligence.", [{"label": "Take your cut", "outcome": "add_xp", "xp": 20, "then_combat": "forest_soft"}]),
-			"warm_xp": _st(_IMG_THE_GAMBLER_CAMP, "Shared Fire", "No cards. No tricks. Just heat and tired jokes from people who should know better.", [{"label": "Rest and move", "outcome": "add_xp", "xp": 10, "then_combat": "forest_soft"}]),
+			"patrol_xp": _st(_IMG_THE_GAMBLER_CAMP, "Useful Rumors", "You share patrol routes, and they pay for the information.", [{"label": "Take your cut", "outcome": "add_xp", "xp": 20, "then_combat": "forest_soft"}]),
+			"warm_xp": _st(_IMG_THE_GAMBLER_CAMP, "Shared Fire", "You skip the game and just rest by the fire.", [{"label": "Rest and move", "outcome": "add_xp", "xp": 10, "then_combat": "forest_soft"}]),
 			"broke": _st(_IMG_THE_GAMBLER_CAMP, "No Stake", "\"Come back when your pockets make noise,\" they tell you.", [_cc("Move on", "forest_default")]),
 		},
 	}
@@ -1813,9 +1836,9 @@ static func _build_events() -> void:
 					{"label": "Ignore it", "outcome": "add_xp", "xp": 5, "then_combat": "forest_default"},
 				],
 			),
-			"east": _st(_IMG_THE_FORSAKEN_MESSAGE, "Buried Cache", "At dawn you find an old camp ring and a cache under cold ash. Whoever wrote the first line wasn't lying to everyone.", [{"label": "Pocket what you can", "outcome": "chest_loot", "counter_delta_key": "dawn_walks", "counter_delta_value": 1, "next_step": "east_done"}]),
+			"east": _st(_IMG_THE_FORSAKEN_MESSAGE, "Buried Cache", "At dawn you find a hidden cache under old ash.", [{"label": "Pocket what you can", "outcome": "chest_loot", "counter_delta_key": "dawn_walks", "counter_delta_value": 1, "next_step": "east_done"}]),
 			"east_done": _st(_IMG_THE_FORSAKEN_MESSAGE, "Tracks Fading", "Whatever happened here, it happened a long time ago.", [_cc("Head back to the road", "forest_soft")]),
-			"east_repeat": _st(_IMG_THE_FORSAKEN_MESSAGE, "Nothing Again", "You've walked east before. Same silence, same cold stones, same empty ground.", [_cc("Return to the trail", "forest_default")]),
+			"east_repeat": _st(_IMG_THE_FORSAKEN_MESSAGE, "Nothing Again", "You already searched here. There is nothing left.", [_cc("Return to the trail", "forest_default")]),
 		},
 	}
 	_events["evt_the_exile_returns"] = {
@@ -1844,10 +1867,10 @@ static func _build_events() -> void:
 					{"label": "You eat nothing from their cart (CON 3+)", "check": "CON", "threshold": 3, "pass_next": "careful", "fail_next": "shop_anyway"},
 				],
 			),
-			"confess": _st(_IMG_THE_TRAITOR_MERCHANT, "Cracked Smile", "The smile fades. They confess and offer you a bonus item to keep quiet.", [{"label": "Take bonus and browse", "outcome": "loot", "loot": [{"item_id": "minor_healing_potion", "qty": 1}], "next_step": "shop_discount"}]),
-			"shop_discount": _st(_IMG_THE_TRAITOR_MERCHANT, "Business Continues", "They act normal, but keep watching the tree line.", [{"label": "Open the stall", "outcome": "shop", "shop_preset": "mixed", "shop_title": "Traitor Merchant", "shop_bg": _IMG_TRAITOR_MERCHANT_SHOP, "grants_flag": "confronted_merchant"}]),
+			"confess": _st(_IMG_THE_TRAITOR_MERCHANT, "Cracked Smile", "Their smile drops. They admit the trick and offer extra goods to buy your silence.", [{"label": "Take bonus and browse", "outcome": "loot", "loot": [{"item_id": "minor_healing_potion", "qty": 1}], "next_step": "shop_discount"}]),
+			"shop_discount": _st(_IMG_THE_TRAITOR_MERCHANT, "Business Continues", "They keep selling, but stay nervous and alert.", [{"label": "Open the stall", "outcome": "shop", "shop_preset": "mixed", "shop_title": "Traitor Merchant", "shop_bg": _IMG_TRAITOR_MERCHANT_SHOP, "grants_flag": "confronted_merchant"}]),
 			"fight": _st(_IMG_THE_TRAITOR_MERCHANT, "No More Smiling", "The merchant whistles once and armed escorts step out from behind the cart.", [_cc("Fight the guards", "merchant_guard")]),
-			"careful": _st(_IMG_THE_TRAITOR_MERCHANT, "Paranoid Pays", "You touch nothing, drink nothing, and notice powder on one ration bundle that was never meant for you.", [{"label": "Take the lesson and shop", "outcome": "add_xp", "xp": 20, "next_step": "shop_anyway"}]),
+			"careful": _st(_IMG_THE_TRAITOR_MERCHANT, "Paranoid Pays", "You stay careful and spot poison powder on one ration pack.", [{"label": "Take the lesson and shop", "outcome": "add_xp", "xp": 20, "next_step": "shop_anyway"}]),
 			"shop_anyway": _st(_IMG_THE_TRAITOR_MERCHANT, "Coin Over Comfort", "Whatever this merchant is, coin still spends the same.", [{"label": "Browse anyway", "outcome": "shop", "shop_preset": "mixed", "shop_title": "Traitor Merchant", "shop_bg": _IMG_TRAITOR_MERCHANT_SHOP}]),
 		},
 	}
@@ -1857,7 +1880,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_THE_BONE_ROAD,
 				"Bone Road",
-				"The road is paved with skulls - animal mostly, but not only. Someone spent weeks making sure you noticed.",
+				"The road is lined with skulls. Most are animal, but not all.",
 				[
 					_cc("Press on quickly", "bone_road_sentinel"),
 					{"label": "Destroy the skulls", "outcome": "combat", "fight_key": "bone_road_sentinel", "grants_flag": "broke_the_ward"},
@@ -1865,7 +1888,7 @@ static func _build_events() -> void:
 					{"label": "Touch one and listen", "requires_flag": "shadowmarked", "outcome": "lore_shard", "shard_id": "lore_bone_road_ward", "lore_text": "The ward was made to keep armies out. It learned to keep names out too.", "xp": 35, "grants_flags": ["understood_the_ward", "skip_next_combat"], "then_combat": "forest_default"},
 				],
 			),
-			"around": _st(_IMG_THE_BONE_ROAD, "Long Detour", "The detour costs coin and daylight, but leaves the ward untouched.", [{"label": "Keep moving", "outcome": "add_xp", "xp": 15, "grants_flag": "skip_next_combat", "then_combat": "forest_default"}]),
+			"around": _st(_IMG_THE_BONE_ROAD, "Long Detour", "The detour costs time and coin, but avoids the ward.", [{"label": "Keep moving", "outcome": "add_xp", "xp": 15, "grants_flag": "skip_next_combat", "then_combat": "forest_default"}]),
 			"too_broke": _st(_IMG_THE_BONE_ROAD, "No Alternate Path", "You don't have enough coin to buy extra miles.", [_cc("Take the bone road anyway", "bone_road_sentinel")]),
 		},
 	}
@@ -1875,7 +1898,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_THE_SLEEPING_GIANT,
 				"Sleeping Giant",
-				"Fifteen feet of moss and stone breathes in the middle of the path, so slowly the grass has grown over its feet.",
+				"A giant made of moss and stone sleeps across the path.",
 				[
 					{"label": "Sneak past (CON 3+)", "check": "CON", "threshold": 3, "pass_next": "sneak_ok", "fail_next": "wake_fight"},
 					{"label": "Climb its shoulder and look around", "next": "vantage"},
@@ -1883,10 +1906,10 @@ static func _build_events() -> void:
 					{"label": "Leave an offering (15 gold)", "outcome": "pay_gold", "cost": 15, "pass_next": "offering_ok", "fail_next": "offering_fail"},
 				],
 			),
-			"sneak_ok": _st(_IMG_THE_SLEEPING_GIANT, "Silent Steps", "You pass without waking it. Even your heartbeat seems quieter after.", [{"label": "Take the free passage", "outcome": "add_xp", "xp": 20, "grants_flag": "skip_next_combat", "then_combat": "forest_default"}]),
+			"sneak_ok": _st(_IMG_THE_SLEEPING_GIANT, "Silent Steps", "You slip past without waking it.", [{"label": "Take the free passage", "outcome": "add_xp", "xp": 20, "grants_flag": "skip_next_combat", "then_combat": "forest_default"}]),
 			"wake_fight": _st(_IMG_THE_SLEEPING_GIANT, "Stone Eyes Open", "Its eyes crack open like breaking slate. The road starts to shake.", [_cc("Fight the enraged giant", "enraged_giant")]),
-			"vantage": _st(_IMG_THE_SLEEPING_GIANT, "High Ground", "From the giant's shoulder, you map the next stretch of road in one sweep.", [{"label": "Use the vantage", "outcome": "add_xp", "xp": 20, "grants_flags": ["used_giant_vantage", "skip_next_combat"], "then_combat": "forest_default"}]),
-			"offering_ok": _st(_IMG_THE_SLEEPING_GIANT, "Stone Blessing", "It shifts but does not wake. The air grows heavier, and somehow safer.", [{"label": "Take the blessing", "outcome": "add_xp", "xp": 25, "grants_flags": ["giant_blessing", "skip_next_combat"], "then_combat": "forest_default"}]),
+			"vantage": _st(_IMG_THE_SLEEPING_GIANT, "High Ground", "From its shoulder, you can scout the next part of the road.", [{"label": "Use the vantage", "outcome": "add_xp", "xp": 20, "grants_flags": ["used_giant_vantage", "skip_next_combat"], "then_combat": "forest_default"}]),
+			"offering_ok": _st(_IMG_THE_SLEEPING_GIANT, "Stone Blessing", "It stirs but stays asleep. The path feels safer for now.", [{"label": "Take the blessing", "outcome": "add_xp", "xp": 25, "grants_flags": ["giant_blessing", "skip_next_combat"], "then_combat": "forest_default"}]),
 			"offering_fail": _st(_IMG_THE_SLEEPING_GIANT, "Empty Hands", "You pat your coin purse and come up short.", [_cc("Back away carefully", "forest_default")]),
 		},
 	}
@@ -1896,7 +1919,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_THE_ACCORD_MESSENGER,
 				"Accord Messenger",
-				"A young courier in Accord blue nearly runs into you. He freezes when he sees your gear. His hand drifts toward the satchel at his hip.",
+				"A young Accord courier almost runs into you. He freezes and reaches for his satchel.",
 				[
 					{"label": "Let him go", "outcome": "add_xp", "xp": 20, "grants_flag": "spared_messenger", "counter_delta_key": "kindness_events", "counter_delta_value": 1, "then_combat": "forest_soft"},
 					{"label": "Rob him and run", "outcome": "gold_gain", "amount": 20, "grants_flag": "robbed_messenger", "then_combat": "forest_medium"},
@@ -1947,8 +1970,8 @@ static func _build_events() -> void:
 					{"label": "Ask him to stop talking about you", "next": "quiet"},
 				],
 			),
-			"xp": _st(_IMG_THE_KNIGHT_AGAIN, "Emergency Pouch", "He tosses you the horse's emergency saddle pouch with a grin that suggests this is very normal behavior.", [{"label": "Take it and move on", "outcome": "add_xp", "xp": 25, "then_combat": "forest_soft"}]),
-			"quiet": _st(_IMG_THE_KNIGHT_AGAIN, "Stealth", "He nods solemnly. \"Right. Stealth.\" Then he says it loud enough for the trees to hear.", [{"label": "Carry on", "outcome": "add_xp", "xp": 10, "then_combat": "forest_default"}]),
+			"xp": _st(_IMG_THE_KNIGHT_AGAIN, "Emergency Pouch", "He tosses you a spare saddle pouch and laughs.", [{"label": "Take it and move on", "outcome": "add_xp", "xp": 25, "then_combat": "forest_soft"}]),
+			"quiet": _st(_IMG_THE_KNIGHT_AGAIN, "Stealth", "He agrees to be quiet, then says it loudly anyway.", [{"label": "Carry on", "outcome": "add_xp", "xp": 10, "then_combat": "forest_default"}]),
 		},
 	}
 	_events["evt_the_name_eater_prelude"] = {
@@ -1964,8 +1987,8 @@ static func _build_events() -> void:
 					{"label": "Touch the absence directly", "outcome": "heal_carry", "amount": -20, "then_combat": "forest_hard"},
 				],
 			),
-			"sabotage_ok": _st(_IMG_DRAGON, "Hairline Fracture", "A single support rune cracks. Not enough to stop the machine — enough to make it stutter.", [{"label": "Take the opening", "outcome": "add_xp", "xp": 30, "grants_flag": "name_eater_weakened", "then_combat": "forest_medium"}]),
-			"sabotage_fail": _st(_IMG_DRAGON, "It Notices", "The rune flares and lashes back through the air. Your teeth ring from the impact.", [{"label": "Brace for retaliation", "outcome": "heal_carry", "amount": -8, "grants_flag": "name_eater_alerted", "then_combat": "forest_hard"}]),
+			"sabotage_ok": _st(_IMG_DRAGON, "Hairline Fracture", "You crack a support rune. The machine slows for a moment.", [{"label": "Take the opening", "outcome": "add_xp", "xp": 30, "grants_flag": "name_eater_weakened", "then_combat": "forest_medium"}]),
+			"sabotage_fail": _st(_IMG_DRAGON, "It Notices", "The rune flashes and blasts you back.", [{"label": "Brace for retaliation", "outcome": "heal_carry", "amount": -8, "grants_flag": "name_eater_alerted", "then_combat": "forest_hard"}]),
 		},
 	}
 	_events["evt_your_message_found"] = {
@@ -1974,7 +1997,7 @@ static func _build_events() -> void:
 			"a": _st(
 				_IMG_YOUR_MESSAGE_FOUND,
 				"Your Message Found",
-				"Your old carving has an answer now: \"I found this. I kept walking. - Z.\" The letters are fresh enough that the dust hasn't settled in them.",
+				"Your old carving now has a reply: \"I found this. I kept walking. - Z.\"",
 				[
 					{"label": "Add one last line", "outcome": "add_xp", "xp": 30, "then_combat": "forest_soft"},
 					{"label": "Leave it untouched", "outcome": "add_xp", "xp": 15, "then_combat": "forest_default"},
@@ -1994,7 +2017,7 @@ static func _build_events() -> void:
 					{"label": "Ask her to stay back", "outcome": "add_xp", "xp": 25, "then_combat": "forest_default"},
 				],
 			),
-			"resolve": _st(_IMG_THE_LAST_EXILE, "Shared Resolve", "You split rations, sharpen steel, and walk the last stretch side by side.", [{"label": "To the final road", "outcome": "add_xp", "xp": 30, "then_combat": "forest_soft"}]),
+			"resolve": _st(_IMG_THE_LAST_EXILE, "Shared Resolve", "You share supplies and walk the last stretch together.", [{"label": "To the final road", "outcome": "add_xp", "xp": 30, "then_combat": "forest_soft"}]),
 		},
 	}
 	_events["evt_the_accord_reckoning"] = {

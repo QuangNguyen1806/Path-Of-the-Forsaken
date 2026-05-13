@@ -209,7 +209,11 @@ func _make_route_card(entry: Dictionary, card_index: int) -> Control:
 		preview_panel.add_child(preview_lbl)
 	v.add_child(preview_panel)
 	var blurb := Label.new()
-	blurb.text = String(entry.get("blurb", "")) if guided_path_enabled else "Take this path to discover what waits ahead."
+	var blurb_text: String = String(entry.get("blurb", "")).strip_edges()
+	if blurb_text.is_empty():
+		# Safety fallback so cards never show a generic repeated sentence.
+		blurb_text = "A unique event tied to %s." % String(entry.get("title", "this path"))
+	blurb.text = blurb_text
 	blurb.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	blurb.add_theme_font_size_override("font_size", 14)
 	blurb.add_theme_color_override("font_color", Color(0.88, 0.86, 0.82))
@@ -232,6 +236,9 @@ func _on_card_chosen(offered_ids: Array, picked: String) -> void:
 	var _em: Node = get_node_or_null("/root/EncounterManager")
 	if _em == null:
 		return
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx and sfx.has_method("play_sfx"):
+		sfx.call("play_sfx", "ui_confirm", -3.0)
 	EventDebug.log("RouteScene", "card pressed", {"picked_event_id": picked, "offered": offered_ids})
 	var oa: Array[String] = []
 	for s in offered_ids:
@@ -254,6 +261,8 @@ func _risk_blurb_for_category(category: String) -> String:
 			return "mandatory challenge"
 		_:
 			return "unknown risk"
+
+
 
 
 func _player_meets_check(kind: String, threshold: int) -> bool:

@@ -57,7 +57,10 @@ func _ready() -> void:
 	_tab_selector = OptionButton.new()
 	for tab in TAB_CONTENT.keys():
 		_tab_selector.add_item(tab)
-	_tab_selector.item_selected.connect(func(_idx: int): _refresh_tab())
+	_tab_selector.item_selected.connect(func(_idx: int):
+		_play_sfx("ui_hover", -7.0)
+		_refresh_tab()
+	)
 	v.add_child(_tab_selector)
 
 	_body = RichTextLabel.new()
@@ -90,5 +93,12 @@ func _refresh_tab() -> void:
 
 
 func _on_back_pressed() -> void:
+	_play_sfx("ui_decline", -3.0)
 	if ResourceLoader.exists(MAIN_MENU_SCENE_PATH):
 		get_tree().change_scene_to_file(MAIN_MENU_SCENE_PATH)
+
+
+func _play_sfx(key: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx and sfx.has_method("play_sfx"):
+		sfx.call("play_sfx", key, volume_db, pitch)

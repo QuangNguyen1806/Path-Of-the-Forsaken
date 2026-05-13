@@ -94,6 +94,7 @@ func _make_menu_button(text_value: String, on_press: Callable) -> Button:
 	b.custom_minimum_size = Vector2(280, 54)
 	b.add_theme_font_size_override("font_size", 24)
 	b.pressed.connect(on_press)
+	b.mouse_entered.connect(_play_hover_sfx)
 	return b
 
 
@@ -104,19 +105,41 @@ func _refresh_coin_label() -> void:
 
 
 func _on_start_game_pressed() -> void:
+	_play_confirm_sfx()
 	if ResourceLoader.exists(PRE_RUN_SCENE_PATH):
 		get_tree().change_scene_to_file(PRE_RUN_SCENE_PATH)
 
 
 func _on_shop_pressed() -> void:
+	_play_confirm_sfx()
 	if ResourceLoader.exists(PERK_SHOP_SCENE_PATH):
 		get_tree().change_scene_to_file(PERK_SHOP_SCENE_PATH)
 
 
 func _on_info_pressed() -> void:
+	_play_confirm_sfx()
 	if ResourceLoader.exists(INFO_CODEX_SCENE_PATH):
 		get_tree().change_scene_to_file(INFO_CODEX_SCENE_PATH)
 
 
 func _on_quit_pressed() -> void:
+	_play_decline_sfx()
 	get_tree().quit()
+
+
+func _play_hover_sfx() -> void:
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx and sfx.has_method("play_sfx"):
+		sfx.call("play_sfx", "ui_hover", -6.0)
+
+
+func _play_confirm_sfx() -> void:
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx and sfx.has_method("play_sfx"):
+		sfx.call("play_sfx", "ui_confirm", -2.0)
+
+
+func _play_decline_sfx() -> void:
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx and sfx.has_method("play_sfx"):
+		sfx.call("play_sfx", "ui_decline", -2.0)

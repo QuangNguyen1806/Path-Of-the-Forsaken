@@ -256,6 +256,9 @@ func _stat_value(kind: String) -> int:
 
 
 func _on_choice(choice: Dictionary) -> void:
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx and sfx.has_method("play_sfx"):
+		sfx.call("play_sfx", "ui_confirm", -4.0)
 	EventDebug.log("EventScene", "player choice (raw dict)", choice)
 	_apply_choice_metadata(choice)
 	if choice.has("counter_key"):
@@ -310,6 +313,7 @@ func _on_choice(choice: Dictionary) -> void:
 		EventDebug.log("EventScene", "no outcome on choice → default forest_default combat")
 		_em.finish_event_to_combat("forest_default")
 		return
+	var before_state: Dictionary = _capture_resource_state()
 	var o: String = String(choice.get("outcome", ""))
 	var ri: Node = get_node_or_null("/root/RunInventory")
 	match o:
@@ -332,9 +336,11 @@ func _on_choice(choice: Dictionary) -> void:
 		"loot":
 			EventDebug.log("EventScene", "outcome: loot", choice)
 			_apply_loot(choice)
+			_emit_choice_delta_toast(before_state)
 			_after_loot(choice, ri)
 		"chest_loot":
 			_grant_chest_loot(choice)
+			_emit_choice_delta_toast(before_state)
 		"full_heal":
 			var mhp0: int = _em.get_effective_max_hp_for_run()
 			var pre_hp_full: int = int(_em.player_hp_carry) if int(_em.player_hp_carry) >= 0 else mhp0
@@ -343,6 +349,7 @@ func _on_choice(choice: Dictionary) -> void:
 			if rs0 and rs0.has_method("record_healed"):
 				rs0.call("record_healed", maxi(0, mhp0 - pre_hp_full))
 			EventDebug.log("EventScene", "outcome: full_heal", {"set_hp_carry_to": mhp0, "then_combat": choice.get("then_combat", "")})
+			_emit_choice_delta_toast(before_state)
 			_then_combat(choice)
 		"matrix_blue":
 			var mhp_blue: int = _em.get_effective_max_hp_for_run()
@@ -355,6 +362,7 @@ func _on_choice(choice: Dictionary) -> void:
 			_show_banner("You feel particularly refreshed.")
 			_show_loot_toast("Full heal, +1 stat point")
 			EventDebug.log("EventScene", "outcome: matrix_blue", {"set_hp_carry_to": mhp_blue, "unspent_points_now": _em.unspent_points})
+			_emit_choice_delta_toast(before_state)
 			_em.active_event_step_id = String(choice.get("next_step", "blue"))
 			_refresh_step()
 		"subclass_commander":
@@ -362,6 +370,7 @@ func _on_choice(choice: Dictionary) -> void:
 			_show_banner("Subclass changed: Commander")
 			_show_loot_toast("Knight promoted to Commander")
 			EventDebug.log("EventScene", "outcome: subclass_commander", {"player_class": _em.player_class})
+			_emit_choice_delta_toast(before_state)
 			_then_combat({"then_combat": ""})
 		"subclass_fey":
 			_em.unspent_points += 1
@@ -374,9 +383,11 @@ func _on_choice(choice: Dictionary) -> void:
 			var rs_fey: Node = get_node_or_null("/root/RunStats")
 			if rs_fey and rs_fey.has_method("record_healed"):
 				rs_fey.call("record_healed", mini(heal_amt, max_hp - hp_now))
+			_emit_choice_delta_toast(before_state)
 			_then_combat({"then_combat": "forest_soft"})
 		"sword_pull":
 			_resolve_sword_pull()
+			_emit_choice_delta_toast(before_state)
 		"heal_carry":
 			var mhp1: int = _em.get_effective_max_hp_for_run()
 			var h: int = int(_em.player_hp_carry) if int(_em.player_hp_carry) >= 0 else mhp1
@@ -389,12 +400,14 @@ func _on_choice(choice: Dictionary) -> void:
 			var sign_text := "+%d HP (carry)" % add if add >= 0 else "%d HP (carry)" % add
 			_show_banner(sign_text)
 			EventDebug.log("EventScene", "outcome: heal_carry", {"add": add, "new_carry": int(_em.player_hp_carry), "max": mhp1})
+			_emit_choice_delta_toast(before_state)
 			_then_combat(choice)
 		"add_xp":
 			var xpa: int = int(choice.get("xp", 0))
 			_em.add_xp(xpa)
 			_show_banner("+%d XP" % xpa)
 			EventDebug.log("EventScene", "outcome: add_xp", {"amount": xpa, "then_combat": choice.get("then_combat", "")})
+			_emit_choice_delta_toast(before_state)
 			_then_combat(choice)
 		"lore_shard":
 			var shard_id: String = String(choice.get("shard_id", ""))
@@ -407,6 +420,7 @@ func _on_choice(choice: Dictionary) -> void:
 				rs_lore.call("record_lore_shard", shard_id, lore_text)
 			_show_banner("Memory shard recorded.")
 			_show_loot_toast("+Lore: %s" % shard_id)
+			_emit_choice_delta_toast(before_state)
 			if choice.has("next_step") and not String(choice.get("next_step", "")).is_empty():
 				_em.active_event_step_id = String(choice.get("next_step", ""))
 				_refresh_step()
@@ -416,6 +430,7 @@ func _on_choice(choice: Dictionary) -> void:
 			_em.unspent_points += 1
 			_show_banner("+1 unspent point")
 			EventDebug.log("EventScene", "outcome: add_points", {"unspent_points_now": _em.unspent_points})
+			_emit_choice_delta_toast(before_state)
 			_then_combat(choice)
 		"run_end":
 			EventDebug.log("EventScene", "outcome: run_end (game over / restart flow)")
@@ -429,6 +444,7 @@ func _on_choice(choice: Dictionary) -> void:
 			else:
 				EventDebug.log("EventScene", "pay_gold: cannot afford", {"need": cost, "have": _em.player_gold, "fail_next": choice.get("fail_next", "")})
 				_em.active_event_step_id = String(choice.get("fail_next", ""))
+			_emit_choice_delta_toast(before_state)
 			_refresh_step()
 		"gold_gain":
 			var ga: int = int(choice.get("amount", 0))
@@ -438,6 +454,7 @@ func _on_choice(choice: Dictionary) -> void:
 				rs3.call("record_gold_gain", ga)
 			_show_banner("+%d gold" % ga)
 			EventDebug.log("EventScene", "outcome: gold_gain", {"amount": ga, "gold_now": _em.player_gold, "then_combat": choice.get("then_combat", "")})
+			_emit_choice_delta_toast(before_state)
 			_then_combat(choice)
 		_:
 			EventDebug.log("EventScene", "outcome: default (_) → forest_default combat", o)
@@ -459,6 +476,90 @@ func _show_red_toast(s: String) -> void:
 	var toast: Node = get_node_or_null("/root/LootToast")
 	if toast and toast.has_method("show_message"):
 		toast.call("show_message", s, Color(0.96, 0.34, 0.28), Color(0.18, 0.04, 0.035, 0.94), Color(0.82, 0.22, 0.18, 0.95))
+
+
+func _show_mixed_toast(gains: Array[String], losses: Array[String]) -> void:
+	var toast: Node = get_node_or_null("/root/LootToast")
+	if toast == null:
+		return
+	if toast.has_method("show_mixed_message"):
+		toast.call("show_mixed_message", gains, losses)
+	else:
+		var fallback: String = "Gain: %s | Lost: %s" % [", ".join(gains), ", ".join(losses)]
+		toast.call("show_message", fallback)
+
+
+func _capture_resource_state() -> Dictionary:
+	var max_hp: int = _em.get_effective_max_hp_for_run()
+	var hp_now: int = int(_em.player_hp_carry) if int(_em.player_hp_carry) >= 0 else max_hp
+	var ri: Node = get_node_or_null("/root/RunInventory")
+	var inv: Dictionary = {}
+	var mats: Dictionary = {}
+	if ri:
+		inv = (ri.get("inventory_items") as Dictionary).duplicate(true)
+		mats = (ri.get("materials") as Dictionary).duplicate(true)
+	return {
+		"gold": int(_em.player_gold),
+		"hp": hp_now,
+		"xp": int(_em.player_xp),
+		"points": int(_em.unspent_points),
+		"inv": inv,
+		"mats": mats,
+	}
+
+
+func _emit_choice_delta_toast(before_state: Dictionary) -> void:
+	var after_state: Dictionary = _capture_resource_state()
+	var gains: Array[String] = []
+	var losses: Array[String] = []
+	_add_numeric_delta(gains, losses, "gold", int(after_state.get("gold", 0)) - int(before_state.get("gold", 0)), "gold")
+	_add_numeric_delta(gains, losses, "HP", int(after_state.get("hp", 0)) - int(before_state.get("hp", 0)), "HP")
+	_add_numeric_delta(gains, losses, "XP", int(after_state.get("xp", 0)) - int(before_state.get("xp", 0)), "XP")
+	_add_numeric_delta(gains, losses, "point", int(after_state.get("points", 0)) - int(before_state.get("points", 0)), "point")
+	_add_item_deltas(gains, losses, before_state.get("inv", {}), after_state.get("inv", {}))
+	_add_item_deltas(gains, losses, before_state.get("mats", {}), after_state.get("mats", {}))
+	if gains.is_empty() and losses.is_empty():
+		return
+	if not gains.is_empty() and losses.is_empty():
+		_show_loot_toast(", ".join(gains))
+	elif gains.is_empty() and not losses.is_empty():
+		_show_red_toast(", ".join(losses))
+	else:
+		_show_mixed_toast(gains, losses)
+
+
+func _add_numeric_delta(gains: Array[String], losses: Array[String], label: String, delta: int, unit_label: String) -> void:
+	if delta == 0:
+		return
+	var unit: String = unit_label
+	if abs(delta) != 1 and unit_label == "point":
+		unit = "points"
+	if delta > 0:
+		gains.append("+%d %s" % [delta, unit])
+	else:
+		losses.append("%d %s" % [delta, unit])
+
+
+func _add_item_deltas(gains: Array[String], losses: Array[String], before_map: Dictionary, after_map: Dictionary) -> void:
+	var keys: Dictionary = {}
+	for k in before_map.keys():
+		keys[String(k)] = true
+	for k in after_map.keys():
+		keys[String(k)] = true
+	var ri: Node = get_node_or_null("/root/RunInventory")
+	for item_id in keys.keys():
+		var b: int = int(before_map.get(item_id, 0))
+		var a: int = int(after_map.get(item_id, 0))
+		var d: int = a - b
+		if d == 0:
+			continue
+		var name: String = String(item_id)
+		if ri and ri.has_method("get_item_name"):
+			name = String(ri.call("get_item_name", String(item_id)))
+		if d > 0:
+			gains.append("+%d %s" % [d, name] if d > 1 else "+%s" % name)
+		else:
+			losses.append("%d %s" % [d, name] if abs(d) > 1 else "-%s" % name)
 
 
 func _apply_choice_metadata(choice: Dictionary) -> void:
@@ -485,7 +586,7 @@ func _resolve_sword_pull() -> void:
 	if _stat_value("STR") >= 4:
 		var ri: Node = get_node_or_null("/root/RunInventory")
 		if ri:
-			ri.call("apply_loot", [{"item_id": "excalibur", "qty": 1}])
+			ri.call("apply_loot", [{"item_id": "excalibur", "qty": 1}], false)
 		_show_banner("You retrieved Excalibur.")
 		EventDebug.log("EventScene", "sword_pull success", {"str": _stat_value("STR")})
 		_em.active_event_step_id = "p_win"
@@ -519,7 +620,7 @@ func _grant_chest_loot(choice: Dictionary) -> void:
 	var drops: Array = [possible[0], possible[1]]
 	var loot_summary: String = ""
 	if ri:
-		loot_summary = String(ri.call("apply_loot", drops))
+		loot_summary = String(ri.call("apply_loot", drops, false))
 	var toast_parts: PackedStringArray = ["+%d gold" % gold_gain]
 	if not loot_summary.is_empty():
 		toast_parts.append(loot_summary)
@@ -539,7 +640,7 @@ func _apply_loot(choice: Dictionary) -> void:
 		return
 	var arr: Array = choice.get("loot", [])
 	EventDebug.log("EventScene", "apply_loot", arr)
-	ri.call("apply_loot", arr)
+	ri.call("apply_loot", arr, false)
 
 
 func _after_loot(choice: Dictionary, _ri) -> void:

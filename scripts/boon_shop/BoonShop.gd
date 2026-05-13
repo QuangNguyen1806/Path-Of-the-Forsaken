@@ -75,7 +75,10 @@ func _ready() -> void:
 	_category_tabs.add_item("Combat")
 	_category_tabs.add_item("Survival")
 	_category_tabs.add_item("Meta")
-	_category_tabs.item_selected.connect(func(_idx: int): _refresh_list())
+	_category_tabs.item_selected.connect(func(_idx: int):
+		_play_sfx("ui_hover", -7.0)
+		_refresh_list()
+	)
 	filter_row.add_child(_category_tabs)
 
 	var scroll := ScrollContainer.new()
@@ -160,10 +163,20 @@ func _build_boon_row(boon: Dictionary) -> Control:
 func _on_buy_pressed(boon_id: String) -> void:
 	var meta: Node = get_node_or_null("/root/MetaProgression")
 	if meta and meta.has_method("purchase_boon"):
+		var before_coins: int = int(meta.get("forsaken_coins"))
 		meta.call("purchase_boon", boon_id)
+		var after_coins: int = int(meta.get("forsaken_coins"))
+		_play_sfx("ui_buy_sell" if after_coins < before_coins else "ui_decline", -4.0)
 	_refresh_list()
 
 
 func _on_back_pressed() -> void:
+	_play_sfx("ui_decline", -3.0)
 	if ResourceLoader.exists(MAIN_MENU_SCENE_PATH):
 		get_tree().change_scene_to_file(MAIN_MENU_SCENE_PATH)
+
+
+func _play_sfx(key: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx and sfx.has_method("play_sfx"):
+		sfx.call("play_sfx", key, volume_db, pitch)

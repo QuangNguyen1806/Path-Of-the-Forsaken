@@ -55,6 +55,7 @@ func _ready() -> void:
 	class_row.add_child(class_label)
 	_class_picker = OptionButton.new()
 	_class_picker.custom_minimum_size = Vector2(220, 36)
+	_class_picker.item_selected.connect(func(_idx: int): _play_sfx("ui_hover", -7.0))
 	class_row.add_child(_class_picker)
 	_populate_classes()
 
@@ -141,6 +142,7 @@ func _make_mod_row(d: Dictionary) -> Control:
 
 
 func _on_mod_toggled(enabled: bool, box: CheckBox) -> void:
+	_play_sfx("ui_confirm" if enabled else "ui_decline", -6.0)
 	var mod_id: String = String(box.get_meta("mod_id", ""))
 	if mod_id.is_empty():
 		return
@@ -166,11 +168,13 @@ func _refresh_preview() -> void:
 
 
 func _on_back_pressed() -> void:
+	_play_sfx("ui_decline", -3.0)
 	if ResourceLoader.exists(MAIN_MENU_SCENE_PATH):
 		get_tree().change_scene_to_file(MAIN_MENU_SCENE_PATH)
 
 
 func _on_start_pressed() -> void:
+	_play_sfx("ui_confirm", -2.0)
 	var run_cfg: Node = get_node_or_null("/root/RunConfig")
 	if run_cfg:
 		run_cfg.call("set_selected_class", _class_picker.get_item_text(_class_picker.selected))
@@ -178,3 +182,9 @@ func _on_start_pressed() -> void:
 	var em: Node = get_node_or_null("/root/EncounterManager")
 	if em and em.has_method("start_run"):
 		em.start_run()
+
+
+func _play_sfx(key: String, volume_db: float = 0.0, pitch: float = 1.0) -> void:
+	var sfx: Node = get_node_or_null("/root/SfxManager")
+	if sfx and sfx.has_method("play_sfx"):
+		sfx.call("play_sfx", key, volume_db, pitch)
