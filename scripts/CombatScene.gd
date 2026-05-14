@@ -146,6 +146,9 @@ func _setup_player_sprite() -> void:
 
 func _spawn_enemies_and_sprites() -> void:
 	var encounter_index: int = int(_em.current_encounter) if _em else 0
+	var late_scale: Dictionary = _get_late_enemy_scale(encounter_index)
+	var hp_mult: float = float(late_scale.get("hp_mult", 1.0))
+	var dmg_mult: float = float(late_scale.get("dmg_mult", 1.0))
 	var enemy_script: Script = load("res://scripts/entities/Enemy.gd") as Script
 	var enemy_sprite_script: Script = load("res://scripts/ui/EnemySprite.gd") as Script
 	if not enemy_script:
@@ -175,11 +178,11 @@ func _spawn_enemies_and_sprites() -> void:
 		var template: Dictionary = templates[i]
 		var enemy: Node = enemy_script.new()
 		var stats := CharacterStats.new()
-		var enemy_hp: int = int(template["hp"])
+		var enemy_hp: int = int(round(float(template["hp"]) * hp_mult))
 		if _run_cfg and _run_cfg.has_method("has_modifier") and _run_cfg.call("has_modifier", "softened_enemies"):
 			enemy_hp = maxi(1, int(round(float(enemy_hp) * 0.75)))
 		stats.max_hp = enemy_hp
-		stats.base_damage = template["dmg"]
+		stats.base_damage = maxi(1, int(round(float(template["dmg"]) * dmg_mult)))
 		if String(template.get("sprite_type", "")) == "dragon" and _meta and _meta.has_method("get_run_start_bonuses"):
 			var boons: Dictionary = _meta.get_run_start_bonuses()
 			var hooks: Dictionary = boons.get("combat_hooks", {})
@@ -501,6 +504,21 @@ func _on_enemy_hp_changed(new_hp: int, _max_hp: int, enemy: Node) -> void:
 				music.call("play_bgm", "boss_final_phase2_theme")
 				_final_boss_phase2_music_started = true
 	_enemy_last_hp[enemy] = new_hp
+
+
+func _get_late_enemy_scale(encounter_index: int) -> Dictionary:
+	if _em:
+		var act: int = int(_em.get("current_act"))
+		if act >= 3:
+			return {"hp_mult": 1.5, "dmg_mult": 1.5}
+		if act >= 2:
+			return {"hp_mult": 1.3, "dmg_mult": 1.3}
+	# Fallback for any edge case where act tracking is unavailable.
+	if encounter_index >= 10:
+		return {"hp_mult": 1.5, "dmg_mult": 1.5}
+	if encounter_index >= 5:
+		return {"hp_mult": 1.3, "dmg_mult": 1.3}
+	return {"hp_mult": 1.0, "dmg_mult": 1.0}
 
 
 func _on_summon_requested(kind: String) -> void:
