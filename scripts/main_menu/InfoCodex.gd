@@ -7,13 +7,13 @@ var _tab_selector: OptionButton
 var _body: RichTextLabel
 
 const TAB_CONTENT := {
-	"How to Play": "Fight through encounters, manage stamina, and choose routes between battles. Camp appears between combats unless disabled by modifiers.",
-	"Classes": "Knight: the base class used for normal run starts.",
-	"Subclasses": "Commander is a Knight subclass unlocked through event outcomes inside a run.",
-	"Events": "Route events can grant loot, checks, combat setups, or shop branches. Outcomes are driven by EventLibrary data.",
-	"Camp": "Auto-heal on camp entry, optional rest, crafting, and gear management before the next route choice.",
-	"Items & Loot": "Loot tables drive combat rewards and crafting materials. Equipment grants persistent in-run stat bonuses.",
-	"Perks": "Perks are permanent upgrades purchased with Forsaken Coins from the out-of-run shop.",
+	"How to Play": "A run is three acts of five stops. Each stop offers three route cards, then a fight, then camp. Boss stops offer only the boss. After the third boss, the Ashen Dragon blocks the gate. Win that fight to finish the campaign.\n\nIn combat, spend stamina on skills, block to cut incoming damage, and focus to recover. Equipment, STR, and CON carry between fights. Death ends the run and still pays Forsaken Coins.",
+	"Classes": "Knight starts every run. Strike and Stab are available early. Double Trouble unlocks at level 3. Devastating Strike unlocks at level 5.\n\nCommander replaces those later skills with summons. The King of the Forest event in Act III can grant that path.",
+	"Campaign": "Act I is the Wilds. Bandit crews, roadside bargains, and a forced bandit boss. Their soul crafts into one of three pieces.\n\nAct II is the haunted wood. The cursed ring, if you took it, comes due. The Haunted Sovereign waits at the end of the act.\n\nAct III is the last gate. The Strange Man, the Accord, and the people you spared or abandoned all show up again. The Ashen Dragon is the finale.",
+	"Events": "Route cards are shops, risks, story beats, and straight fights. Skill checks use STR or CON. Flags such as the cursed ring, the exile, and the weeping knight change which later cards can appear. Boss cards never show up in a normal offer of three.",
+	"Camp": "Camp heals a little on arrival. Spend stat points, craft, and equip gear, then choose the night: rest for more healing, scavenge for materials, or keep watch for gold and a sturdier next fight. Ironclad Oath skips camp.",
+	"Items & Loot": "Fights drop gold, materials, and gear. Each mandatory boss also drops one soul. A soul crafts into exactly one item, and the three lines cover different slots: weapons, helmets, chest, leggings, boots, and accessories.",
+	"Perks": "Perks are permanent upgrades purchased with Forsaken Coins from the out-of-run shop. Coins come from finished runs, win or loss, and scale with the modifiers you picked.",
 	"Enemies": "Enemy templates are sourced from EnemyPool tiers and route-event overrides.",
 }
 

@@ -43,10 +43,40 @@ func _ready() -> void:
 
 func _rebuild_item_cache() -> void:
 	_item_defs.clear()
-	_scan_items_recursive(ITEM_ROOT)
+	# Exported builds (HTML5 / itch.io): DirAccess often won't list real .tres under res://,
+	# so the item cache stays empty and the whole inventory appears broken. ResourceLoader
+	# listing matches packaged resources in exports (Godot 4.x).
+	_scan_items_via_resource_loader(ITEM_ROOT)
+	if _item_defs.is_empty():
+		_scan_items_recursive_dir_access(ITEM_ROOT)
+	if _item_defs.is_empty():
+		push_error("RunInventory: failed to discover any ItemData under %s (check export includes resources/items)." % ITEM_ROOT)
 
 
-func _scan_items_recursive(path: String) -> void:
+func _scan_items_via_resource_loader(path: String) -> void:
+	var entries: PackedStringArray = ResourceLoader.list_directory(path)
+	for entry in entries:
+		if entry.is_empty() or entry.begins_with("."):
+			continue
+		if entry.ends_with("/"):
+			var sub: String = entry.trim_suffix("/")
+			if sub.is_empty():
+				continue
+			_scan_items_via_resource_loader(path.path_join(sub))
+			continue
+		var file_name := String(entry)
+		if file_name.ends_with(".remap"):
+			file_name = file_name.trim_suffix(".remap")
+		if not file_name.ends_with(".tres"):
+			continue
+		var full_path := path.path_join(file_name)
+		var item := load(full_path) as ItemData
+		if item == null or item.item_id.is_empty():
+			continue
+		_item_defs[item.item_id] = item
+
+
+func _scan_items_recursive_dir_access(path: String) -> void:
 	var dir := DirAccess.open(path)
 	if dir == null:
 		return
@@ -59,7 +89,7 @@ func _scan_items_recursive(path: String) -> void:
 			continue
 		var full_path := path.path_join(name)
 		if dir.current_is_dir():
-			_scan_items_recursive(full_path)
+			_scan_items_recursive_dir_access(full_path)
 			continue
 		if not name.ends_with(".tres"):
 			continue

@@ -223,30 +223,25 @@ func _trigger_rest_micro_event() -> void:
 	var roll: int = randi() % 4
 	match roll:
 		0:
-			heal_popup.text = "You dream a name you almost remember. +10 XP"
-			heal_popup.visible = true
 			_em.add_xp(10)
 			_em.set_flag("dream_visited")
+			_show_scavenge_gain_toast("You dream a name you almost remember. +10 XP")
 		1:
-			heal_popup.text = "A fist-sized moth rests on your hand. The fire goes quiet."
-			heal_popup.visible = true
 			var rs: Node = get_node_or_null("/root/RunStats")
 			if rs and rs.has_method("record_lore_shard"):
 				rs.call("record_lore_shard", "camp_moth", "A pale moth sat in the firelight without burning.")
+			_show_scavenge_gain_toast("A pale moth rests on your hand. The fire goes quiet.")
 		2:
 			if int(_em.player_con) >= 3:
-				heal_popup.text = "You wake rested. +6 HP"
-				heal_popup.visible = true
 				var max_hp: int = _get_effective_max_hp()
 				var hp_now: int = _em.player_hp_carry if _em.player_hp_carry >= 0 else max_hp
 				_em.player_hp_carry = mini(max_hp, hp_now + 6)
+				_show_scavenge_gain_toast("You wake rested. +6 HP")
 			else:
-				heal_popup.text = "Something circled camp all night. -1 stamina next combat."
-				heal_popup.visible = true
 				_em.set_flag("camp_tired")
+				_show_scavenge_gain_toast("Something circled camp. -1 stamina next fight.")
 		_:
-			heal_popup.text = "The fire cracks. Nobody talks. You keep watch."
-			heal_popup.visible = true
+			_show_scavenge_gain_toast("The fire cracks. Nobody talks.")
 
 
 func _get_equipment_bonuses() -> Dictionary:
@@ -709,9 +704,9 @@ func _build_night_choice_popup() -> void:
 
 	_night_choice_panel = PanelContainer.new()
 	_night_choice_panel.visible = false
-	_night_choice_panel.custom_minimum_size = Vector2(470, 220)
+	_night_choice_panel.custom_minimum_size = Vector2(520, 300)
 	_night_choice_panel.set_anchors_preset(Control.PRESET_CENTER)
-	_night_choice_panel.position = Vector2(-235, -110)
+	_night_choice_panel.position = Vector2(-260, -150)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(0.08, 0.09, 0.11, 0.96)
 	style.border_color = Color(0.28, 0.30, 0.34, 1.0)
@@ -733,29 +728,37 @@ func _build_night_choice_popup() -> void:
 	col.add_child(title)
 
 	var hint := Label.new()
-	hint.text = "Choose one action, then continue to the route."
+	var act_line := "Choose one action, then continue to the route."
+	if _em and _em.has_method("get_act_campfire_line"):
+		act_line = String(_em.call("get_act_campfire_line"))
+	hint.text = act_line
 	hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	hint.add_theme_font_size_override("font_size", 13)
 	hint.add_theme_color_override("font_color", Color(0.76, 0.78, 0.82))
 	col.add_child(hint)
 
-	var btn_row := HBoxContainer.new()
-	btn_row.add_theme_constant_override("separation", 10)
-	col.add_child(btn_row)
+	var btn_col := VBoxContainer.new()
+	btn_col.add_theme_constant_override("separation", 8)
+	col.add_child(btn_col)
 
 	var rest_choice := Button.new()
 	rest_choice.text = "Rest (Heal 15%)"
-	rest_choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	rest_choice.custom_minimum_size = Vector2(0, 44)
+	rest_choice.custom_minimum_size = Vector2(0, 40)
 	rest_choice.pressed.connect(_on_night_choice_rest)
-	btn_row.add_child(rest_choice)
+	btn_col.add_child(rest_choice)
 
 	var scav_choice := Button.new()
 	scav_choice.text = "Scavenge (Materials)"
-	scav_choice.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scav_choice.custom_minimum_size = Vector2(0, 44)
+	scav_choice.custom_minimum_size = Vector2(0, 40)
 	scav_choice.pressed.connect(_on_night_choice_scavenge)
-	btn_row.add_child(scav_choice)
+	btn_col.add_child(scav_choice)
+
+	var watch_choice := Button.new()
+	watch_choice.text = "Keep Watch (+12 gold, steadier next fight)"
+	watch_choice.custom_minimum_size = Vector2(0, 40)
+	watch_choice.pressed.connect(_on_night_choice_watch)
+	btn_col.add_child(watch_choice)
 
 
 func _open_night_choice_popup() -> void:
@@ -818,6 +821,22 @@ func _on_night_choice_scavenge() -> void:
 					break
 	if not loot_parts.is_empty():
 		_show_scavenge_gain_toast(", ".join(loot_parts))
+	_refresh_all_panels()
+	_go_to_route_after_night_choice()
+
+
+func _on_night_choice_watch() -> void:
+	_play_sfx("ui_confirm", -3.0)
+	_close_night_choice_popup()
+	if _em:
+		_em.player_gold += 12
+		var rs: Node = get_node_or_null("/root/RunStats")
+		if rs and rs.has_method("record_gold_gain"):
+			rs.call("record_gold_gain", 12)
+		_em.set_flag("watched_the_road")
+		if _em.has_method("clear_flag"):
+			_em.call("clear_flag", "camp_tired")
+	_show_scavenge_gain_toast("+12 gold. You keep the fire.")
 	_refresh_all_panels()
 	_go_to_route_after_night_choice()
 

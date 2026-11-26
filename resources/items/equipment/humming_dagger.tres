@@ -1,0 +1,16 @@
+[gd_resource type="Resource" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/data/ItemData.gd" id="1_item"]
+
+[resource]
+script = ExtResource("1_item")
+item_id = "humming_dagger"
+display_name = "Humming Dagger"
+description = "A thin altar blade that hums when a fight is about to turn."
+item_kind = 0
+equip_slot = 5
+rarity = 1
+str_bonus = 1
+base_damage_bonus = 2
+block_chance_bonus = 0.02
+tags = PackedStringArray("relic", "weapon")

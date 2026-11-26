@@ -632,6 +632,18 @@ func get_act_progress_label() -> String:
 	return "Act %s (%d/%d)" % [rn, now, req]
 
 
+func get_act_campfire_line() -> String:
+	match current_act:
+		1:
+			return "Act I, the Wilds. The road belongs to bandits. Five stops, then their crew."
+		2:
+			return "Act II, the haunted wood. Old debts and the clearing wait past five more stops."
+		3:
+			return "Act III, the last gate. The Strange Man's road ends at the Ashen Dragon."
+		_:
+			return "The fire is low. The road still has a name for you."
+
+
 func get_forest_corner_label() -> String:
 	return "Forest - %s" % get_act_progress_label()
 
