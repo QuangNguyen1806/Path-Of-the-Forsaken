@@ -24,3 +24,16 @@ Thumbs.db
 .idea/
 *.swp
 *.swo
+
+# Local archives and old project dumps
+*.zip
+__pycache__/
+*.pyc
+/Archive 2/
+/FinalFixed/
+/Final_Game/
+/Finals, The final project/
+/GameMay6/
+/NewTrueFinal/
+/TrueFinal/
+/TrueSFXFinal/
