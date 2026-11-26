@@ -116,9 +116,6 @@ func _setup_player() -> void:
 	if _em and _em.has_method("has_flag") and bool(_em.call("has_flag", "camp_tired")):
 		player_stats.max_stamina = maxi(1, player_stats.max_stamina - 1)
 		_em.call("clear_flag", "camp_tired")
-	if _em and _em.has_method("has_flag") and bool(_em.call("has_flag", "watched_the_road")):
-		player_stats.block_chance += 0.08
-		_em.call("clear_flag", "watched_the_road")
 
 	if _em:
 		player_node.level = _em.player_level

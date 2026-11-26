@@ -37,7 +37,7 @@ Camp opens after a fight unless you took the Ironclad Oath. You heal a little on
 
 - **Rest** heals about 15% of max HP, then a short dream. High CON makes the night kinder. Low CON can leave you short a stamina point next fight.
 - **Scavenge** turns up crafting materials.
-- **Keep Watch** pays 12 gold and raises your block chance for the next fight.
+- **Train** gives 1 stat point to spend on STR or CON.
 
 ## Boss souls
 

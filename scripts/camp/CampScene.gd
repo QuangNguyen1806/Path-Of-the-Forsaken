@@ -754,11 +754,11 @@ func _build_night_choice_popup() -> void:
 	scav_choice.pressed.connect(_on_night_choice_scavenge)
 	btn_col.add_child(scav_choice)
 
-	var watch_choice := Button.new()
-	watch_choice.text = "Keep Watch (+12 gold, steadier next fight)"
-	watch_choice.custom_minimum_size = Vector2(0, 40)
-	watch_choice.pressed.connect(_on_night_choice_watch)
-	btn_col.add_child(watch_choice)
+	var train_choice := Button.new()
+	train_choice.text = "Train (+1 stat point)"
+	train_choice.custom_minimum_size = Vector2(0, 40)
+	train_choice.pressed.connect(_on_night_choice_train)
+	btn_col.add_child(train_choice)
 
 
 func _open_night_choice_popup() -> void:
@@ -825,18 +825,12 @@ func _on_night_choice_scavenge() -> void:
 	_go_to_route_after_night_choice()
 
 
-func _on_night_choice_watch() -> void:
+func _on_night_choice_train() -> void:
 	_play_sfx("ui_confirm", -3.0)
 	_close_night_choice_popup()
 	if _em:
-		_em.player_gold += 12
-		var rs: Node = get_node_or_null("/root/RunStats")
-		if rs and rs.has_method("record_gold_gain"):
-			rs.call("record_gold_gain", 12)
-		_em.set_flag("watched_the_road")
-		if _em.has_method("clear_flag"):
-			_em.call("clear_flag", "camp_tired")
-	_show_scavenge_gain_toast("+12 gold. You keep the fire.")
+		_em.unspent_points += 1
+	_show_scavenge_gain_toast("+1 stat point. You train until the fire burns low.")
 	_refresh_all_panels()
 	_go_to_route_after_night_choice()
 
